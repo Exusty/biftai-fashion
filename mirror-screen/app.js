@@ -54,6 +54,7 @@ class MirrorPortraitApp {
     this.selectedGarmentId = this.garments[0].id;
 
     // 舞台当前展示与前后对比状态
+    this.stageImageGeneration = 0;
     this.stageDisplay = {
       mode: 'single', // 'single' | 'after' | 'compare' | 'before'
       currentSrc: this.persons[0].displaySrc,
@@ -811,8 +812,10 @@ class MirrorPortraitApp {
   }
 
   async syncStageImageMetrics(src) {
+    const generation = ++this.stageImageGeneration;
     try {
       const img = await loadImageElement(src);
+      if (generation !== this.stageImageGeneration) return;
       const w = img.naturalWidth || 1280;
       const h = img.naturalHeight || 1707;
       this.stageDisplay.naturalWidth = w;
@@ -864,7 +867,7 @@ class MirrorPortraitApp {
     this.els.compareToggleGroup.hidden = false;
 
     this.setStageDisplayMode('compare');
-    this.syncStageImageMetrics(afterSrc);
+
   }
 
   setStageDisplayMode(mode) {
@@ -891,6 +894,7 @@ class MirrorPortraitApp {
       this.els.ambientBg.src = this.stageDisplay.afterSrc;
       this.els.compareLayer.hidden = true;
     }
+    this.syncStageImageMetrics(this.els.stageMainImage.src);
     this.els.hudImageTitle.textContent = this.stageDisplay.title;
   }
 
@@ -1659,6 +1663,13 @@ class MirrorPortraitApp {
     }
 
     const regions = state.regions || [];
+    const geometry = JSON.stringify(regions.map(region => region.points));
+    if (this.annotationGeometry !== geometry && this.els.overrideMaskUrlInput.value) {
+      this.els.overrideMaskUrlInput.value = '';
+      this.refreshEditUrlStatusHint();
+      this.showToast('选区几何已变更，请重新导出并填入最新蒙版 URL');
+    }
+    this.annotationGeometry = geometry;
     this.els.regionCounterBadge.textContent = `${regions.length} / 8 区域`;
     this.updateMaskDimensionText();
 

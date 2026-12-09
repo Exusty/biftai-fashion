@@ -32,19 +32,13 @@
           <!-- 1. 顶部状态与控制栏 -->
           <header class="top-bar">
             <div class="brand-group">
-              <span class="brand-arch" aria-hidden="true">
-                <svg width="44" height="50" viewBox="0 0 32 36" fill="none">
-                  <path d="M5 33V15C5 8.92487 9.92487 4 16 4C22.0751 4 27 8.92487 27 15V33H5Z" fill="#1A2150" />
-                  <rect x="5" y="28.5" width="22" height="4.5" fill="#F6C91E" />
-                </svg>
-              </span>
               <div class="brand-titles">
                 <div class="brand-wordmark">
                   <span class="cn">衣序</span>
                   <span class="dot">·</span>
                   <span class="en">Mirror</span>
                 </div>
-                <p class="brand-sub">2160 × 3840 竖屏智能试衣镜系统</p>
+                <p class="brand-sub">试衣间</p>
               </div>
             </div>
 
@@ -65,7 +59,7 @@
                   <circle cx="12" cy="12" r="3"></circle>
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                 </svg>
-                <span>邀请码 / 接口设置</span>
+                <span>连接设置</span>
               </button>
 
               <div class="scale-segmented" role="group" aria-label="屏幕缩放模式">
@@ -219,7 +213,7 @@
             <aside class="filmstrip-card" aria-label="当前组合与生成历史胶片栏">
               <div class="pairing-summary-box">
                 <div class="section-mini-head">
-                  <h2>当前试衣组合</h2>
+                  <h2>今天穿这身</h2>
                   <span class="mini-tag" id="active-workflow-badge">Try-On 就绪</span>
                 </div>
                 <div class="pairing-slots">
@@ -255,10 +249,10 @@
 
               <div class="filmstrip-section">
                 <div class="section-mini-head">
-                  <h2>会话生成胶片栏</h2>
+                  <h2>试衣记录</h2>
                   <span class="mini-count" id="filmstrip-count">1 张</span>
                 </div>
-                <p class="filmstrip-tip">点击查看结果，支持一键设为精修基底图或保存高清原图。</p>
+                <p class="filmstrip-tip">点选照片可继续精修或保存。</p>
                 <div class="filmstrip-list" id="filmstrip-list" role="list"></div>
               </div>
             </aside>
@@ -275,8 +269,7 @@
                 aria-selected="true"
                 aria-controls="panel-person"
               >
-                <span class="tab-step">01</span>
-                <span class="tab-label">人物与实景摄像头</span>
+                <span class="tab-label">人物</span>
               </button>
               <button
                 type="button"
@@ -286,8 +279,7 @@
                 aria-selected="false"
                 aria-controls="panel-wardrobe"
               >
-                <span class="tab-step">02</span>
-                <span class="tab-label">衣橱选款与 AI 单品生成</span>
+                <span class="tab-label">衣橱</span>
               </button>
               <button
                 type="button"
@@ -297,8 +289,7 @@
                 aria-selected="false"
                 aria-controls="panel-edit"
               >
-                <span class="tab-step">03</span>
-                <span class="tab-label">多区域局部精修（1–8 区）</span>
+                <span class="tab-label">局部精修</span>
               </button>
             </nav>
 
@@ -309,8 +300,8 @@
                   <div class="person-presets-col">
                     <div class="panel-col-head">
                       <div>
-                        <h3>选择试穿人物源</h3>
-                        <p>默认置顶「实景摄像头视角（测试）」，同时保留原站预置模特，单次请求独立携带人物图。</p>
+                        <h3>选择试穿人物</h3>
+                        <p>选择一张全身照，看看衣服穿在身上的样子。</p>
                       </div>
                     </div>
                     <div class="person-grid" id="person-grid"></div>
@@ -325,8 +316,8 @@
                         </svg>
                       </div>
                       <div class="capture-copy">
-                        <h3>实时摄像头镜面取景</h3>
-                        <p>开启浏览器竖屏实时预览，支持 3 秒倒计时或一键定格抓拍；无摄像头时可平滑回退至实景测试图。</p>
+                        <h3>站到镜子前</h3>
+                        <p>站到能看见全身的位置。可以立即拍照，也可以使用 3 秒倒计时。</p>
                       </div>
                       <div class="capture-btn-row">
                         <button type="button" class="action-btn primary full" id="btn-start-camera">
@@ -347,8 +338,8 @@
                         </svg>
                       </div>
                       <div class="capture-copy">
-                        <h3>本地上传全身人物照</h3>
-                        <p id="person-upload-hint">支持 JPG / PNG / WebP，自动优化为 ≤1500px 合规 Base64 图像。</p>
+                        <h3>上传全身照</h3>
+                        <p id="person-upload-hint">选择正面全身照，支持 JPG、PNG 和 WebP。</p>
                       </div>
                       <span class="action-btn full">选择本地全身照片</span>
                       <input
@@ -362,7 +353,7 @@
                 </div>
               </div>
 
-              <!-- Tab 2: 衣橱选款与 AI 单品生成 -->
+              <!-- Tab 2: 衣橱 -->
               <div class="tab-panel" id="panel-wardrobe" role="tabpanel" aria-labelledby="tab-btn-wardrobe" hidden>
                 <div class="wardrobe-panel-layout">
                   <div class="wardrobe-picker-col">
@@ -389,8 +380,8 @@
                   <form class="garment-gen-card" id="form-garment-generate">
                     <div class="gen-card-head">
                       <div>
-                        <h3>AI 衣橱单品生成</h3>
-                        <p>调用 <code>POST /api/garments/generate</code> 生成白底商品图并加入候选衣橱。</p>
+                        <h3>设计一件单品</h3>
+                        <p>描述款式，生成的单品会加入衣橱。</p>
                       </div>
                     </div>
 
@@ -450,7 +441,7 @@
                   <div class="edit-tools-col">
                     <div class="panel-col-head">
                       <div>
-                        <h3>画布框选工具与合并掩码</h3>
+                        <h3>标记修改位置</h3>
                         <p>在上方镜面图像上点选或框选 1–8 个区域，自动生成归一化 <code>polygon</code> 与同尺寸黑白 <code>mask</code>。</p>
                       </div>
                     </div>
@@ -519,7 +510,7 @@
                   <div class="edit-regions-col">
                     <div class="panel-col-head">
                       <div>
-                        <h3>区域精修描述列表（<code>annotations</code> · 1 至 8 项）</h3>
+                        <h3>各区域修改要求</h3>
                         <p>首次直接编辑不传 <code>source_job_id</code> / <code>profile_id</code> / <code>parent_history_id</code>。</p>
                       </div>
                       <span class="region-counter-badge" id="region-counter-badge">0 / 8 区域</span>
@@ -546,7 +537,7 @@
                 </div>
                 <button type="button" class="cta-master-btn" id="btn-master-tryon">
                   <span>一键全身试穿</span>
-                  <small id="cta-tryon-sub">POST /api/generate · mode: "tryon"</small>
+                  <small id="cta-tryon-sub">使用当前人物与单品</small>
                 </button>
               </div>
 
@@ -558,7 +549,7 @@
                 </div>
                 <button type="button" class="cta-master-btn accent-navy" id="btn-master-local-edit">
                   <span>提交多区域局部精修</span>
-                  <small>POST /api/local-edit · 白名单双 HTTPS URL</small>
+                  <small>使用当前底图与选区</small>
                 </button>
               </div>
             </footer>
@@ -570,7 +561,7 @@
               <header class="drawer-head">
                 <div>
                   <p class="drawer-kicker">API Contract &amp; Team Session</p>
-                  <h2 id="drawer-title">邀请码认证与后端接口配置</h2>
+                  <h2 id="drawer-title">连接设置</h2>
                 </div>
                 <button type="button" class="icon-close-btn" id="btn-close-settings" aria-label="关闭设置抽屉">
                   ✕

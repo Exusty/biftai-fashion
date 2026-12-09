@@ -111,24 +111,15 @@ export class CameraController {
       return false;
     }
 
+    this.stream = mediaStream;
     try {
       this.videoEl.srcObject = mediaStream;
       this.videoEl.muted = true;
       this.videoEl.playsInline = true;
       await this.videoEl.play();
     } catch {
-      this.stopRawStream(mediaStream);
-      try {
-        if (this.videoEl.srcObject === mediaStream) {
-          this.videoEl.srcObject = null;
-        }
-      } catch {
-        // ignore
-      }
-      if (myToken !== this.startToken) {
-        return false;
-      }
-      this.stream = null;
+      if (myToken !== this.startToken) return false;
+      this.stopStreamOnly();
       this.starting = false;
       this.active = false;
       this.errorMessage =
@@ -138,15 +129,9 @@ export class CameraController {
     }
 
     // play() 异步返回后再次核对代际令牌
-    if (myToken !== this.startToken) {
-      this.stopRawStream(mediaStream);
-      if (this.videoEl.srcObject === mediaStream) {
-        this.videoEl.srcObject = null;
-      }
-      return false;
-    }
+    // stop() or a newer start already released this stream.
+    if (myToken !== this.startToken) return false;
 
-    this.stream = mediaStream;
     this.starting = false;
     this.active = true;
     this.errorMessage = '';

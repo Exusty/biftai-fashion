@@ -1,0 +1,1610 @@
+/**
+ * Mirror · 衣序 — 2160 × 3840 竖屏试衣镜主应用控制器
+ */
+
+import {
+  DEFAULT_API_BASE,
+  STORAGE_KEYS,
+  GARMENT_CATEGORIES,
+  PERSON_PRESETS,
+  GARMENT_PRESETS,
+  GARMENT_QUICK_TEMPLATES,
+} from './presets.js';
+import {
+  loadImageElement,
+  fileToNormalizedDataUrl,
+  imageUrlToNormalizedDataUrl,
+  buildLocalEditArtifacts,
+  triggerImageDownload,
+} from './image-utils.js';
+import { MirrorApiClient } from './api-client.js';
+import { CameraController } from './camera-controller.js';
+import { PolygonAnnotationCanvas } from './polygon-canvas.js';
+
+const STAGE_WIDTH = 2160;
+const STAGE_HEIGHT = 3840;
+const POLL_INTERVAL_MS = 2500;
+const POLL_TIMEOUT_MS = 90000;
+
+class MirrorPortraitApp {
+  constructor() {
+    this.api = new MirrorApiClient();
+
+    // 视图与工作台状态
+    this.viewMode = this.readInitialViewMode(); // 'fit' | 'native'
+    this.activeTab = 'person'; // 'person' | 'wardrobe' | 'edit'
+    this.wardrobeFilter = '全部';
+    this.serviceState = 'offline'; // 'offline' | 'authenticated' | 'online'
+
+    // 资产列表
+    this.persons = PERSON_PRESETS.map((p) => ({
+      ...p,
+      displaySrc: p.localSrc,
+    }));
+    this.garments = GARMENT_PRESETS.map((g) => ({
+      ...g,
+      displaySrc: g.localSrc,
+    }));
+
+    this.selectedPersonId = this.persons[0].id;
+    this.selectedGarmentId = this.garments[0].id;
+
+    // 舞台当前展示与前后对比状态
+    this.stageDisplay = {
+      mode: 'single', // 'single' | 'after' | 'compare' | 'before'
+      currentSrc: this.persons[0].displaySrc,
+      beforeSrc: '',
+      afterSrc: '',
+      beforeLabel: '原照片',
+      afterLabel: 'AI 试穿',
+      title: `${this.persons[0].name} · 1280 × 1707`,
+      naturalWidth: 1280,
+      naturalHeight: 1707,
+    };
+
+    // 局部精修基底图
+    this.editBase = {
+      src: this.persons[0].displaySrc,
+      title: this.persons[0].name,
+      width: 1280,
+      height: 1707,
+    };
+
+    // 会话历史胶片栏
+    this.historyItems = [
+      {
+        id: 'init-camera-test',
+        kind: 'base',
+        badge: '初始基底',
+        title: '实景摄像头视角（测试）',
+        meta: '1280 × 1707 · 默认全身基底',
+        imageSrc: this.persons[0].displaySrc,
+        beforeSrc: '',
+      },
+    ];
+    this.activeHistoryId = 'init-camera-test';
+
+    // 异步业务任务轮询状态
+    this.activeJob = null; // { id, kind, beforeSrc, startedAt, timerId, timedOut }
+    this.toastTimer = null;
+
+    this.cacheDom();
+    this.initSubControllers();
+    this.populateStaticOptions();
+    this.bindEvents();
+    this.restoreSessionPassive();
+    this.restoreLastJobPassive();
+
+    this.applyViewportScale();
+    this.renderAll();
+    this.syncStageImageMetrics(this.stageDisplay.currentSrc);
+  }
+
+  readInitialViewMode() {
+    const params = new URLSearchParams(window.location.search);
+    const q = params.get('view');
+    if (q === 'native' || q === 'fit') return q;
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.VIEW_MODE);
+      if (saved === 'native' || saved === 'fit') return saved;
+    } catch {
+      // ignore
+    }
+    return 'fit';
+  }
+
+  cacheDom() {
+    this.els = {
+      viewportHost: document.getElementById('viewport-host'),
+      stageShell: document.getElementById('stage-shell'),
+      mirrorStage: document.getElementById('mirror-stage'),
+      dockScaleReadout: document.getElementById('dock-scale-readout'),
+      viewModeBtns: document.querySelectorAll('[data-view-mode]'),
+
+      statusBadgeBtn: document.getElementById('btn-status-badge'),
+      statusBadgeText: document.getElementById('status-badge-text'),
+      openSettingsBtn: document.getElementById('btn-open-settings'),
+
+      hudModeTag: document.getElementById('hud-mode-tag'),
+      hudImageTitle: document.getElementById('hud-image-title'),
+      compareToggleGroup: document.getElementById('compare-toggle-group'),
+      displayModeBtns: document.querySelectorAll('[data-display-mode]'),
+      quickEditBtn: document.getElementById('btn-quick-edit-mode'),
+      quickEditLabel: document.getElementById('quick-edit-btn-label'),
+
+      ambientBg: document.getElementById('mirror-ambient-bg'),
+      imageFitBox: document.getElementById('image-fit-box'),
+      stageMainImage: document.getElementById('stage-main-image'),
+      compareLayer: document.getElementById('compare-layer'),
+      compareAfterImg: document.getElementById('compare-after-img'),
+      compareBeforeImg: document.getElementById('compare-before-img'),
+      compareLeftLabel: document.getElementById('compare-left-label'),
+      compareRightLabel: document.getElementById('compare-right-label'),
+      compareSlider: document.getElementById('compare-slider'),
+      annotationCanvas: document.getElementById('annotation-canvas'),
+
+      cameraLiveLayer: document.getElementById('camera-live-layer'),
+      cameraVideo: document.getElementById('camera-video'),
+      cameraCountdownBadge: document.getElementById('camera-countdown-badge'),
+      camMirrorBtn: document.getElementById('btn-cam-mirror'),
+      camCountdownBtn: document.getElementById('btn-cam-countdown'),
+      camSnapBtn: document.getElementById('btn-cam-snap'),
+      camCloseBtn: document.getElementById('btn-cam-close'),
+
+      cameraFallbackModal: document.getElementById('camera-fallback-modal'),
+      cameraFallbackReason: document.getElementById('camera-fallback-reason'),
+      fallbackTestPersonBtn: document.getElementById('btn-fallback-test-person'),
+      closeFallbackBtn: document.getElementById('btn-close-fallback'),
+
+      jobOverlay: document.getElementById('job-progress-overlay'),
+      jobSpinner: document.getElementById('job-spinner'),
+      jobPhaseKicker: document.getElementById('job-phase-kicker'),
+      jobHeadline: document.getElementById('job-status-headline'),
+      jobIdReadout: document.getElementById('job-id-readout'),
+      jobElapsedReadout: document.getElementById('job-elapsed-readout'),
+      jobHintText: document.getElementById('job-hint-text'),
+      resumePollBtn: document.getElementById('btn-resume-poll'),
+      hideJobOverlayBtn: document.getElementById('btn-hide-job-overlay'),
+
+      activeWorkflowBadge: document.getElementById('active-workflow-badge'),
+      summaryPersonImg: document.getElementById('summary-person-img'),
+      summaryPersonName: document.getElementById('summary-person-name'),
+      summaryGarmentImg: document.getElementById('summary-garment-img'),
+      summaryGarmentCat: document.getElementById('summary-garment-cat'),
+      summaryGarmentName: document.getElementById('summary-garment-name'),
+      recentJobBar: document.getElementById('recent-job-bar'),
+      recentJobCode: document.getElementById('recent-job-code'),
+      recentJobCheckBtn: document.getElementById('btn-recent-job-check'),
+      filmstripCount: document.getElementById('filmstrip-count'),
+      filmstripList: document.getElementById('filmstrip-list'),
+
+      tabBtns: document.querySelectorAll('[data-tab]'),
+      panelPerson: document.getElementById('panel-person'),
+      panelWardrobe: document.getElementById('panel-wardrobe'),
+      panelEdit: document.getElementById('panel-edit'),
+
+      personGrid: document.getElementById('person-grid'),
+      startCameraBtn: document.getElementById('btn-start-camera'),
+      resetDefaultPersonBtn: document.getElementById('btn-reset-default-person'),
+      personUploadInput: document.getElementById('input-person-upload'),
+      personUploadHint: document.getElementById('person-upload-hint'),
+
+      categoryChips: document.getElementById('wardrobe-category-chips'),
+      syncCloudWardrobeBtn: document.getElementById('btn-sync-cloud-wardrobe'),
+      garmentUploadInput: document.getElementById('input-garment-upload'),
+      garmentCardsGrid: document.getElementById('garment-cards-grid'),
+      garmentQuickTemplates: document.getElementById('garment-quick-templates'),
+      garmentGenForm: document.getElementById('form-garment-generate'),
+      genGarmentName: document.getElementById('gen-garment-name'),
+      genGarmentCategory: document.getElementById('gen-garment-category'),
+      genGarmentColor: document.getElementById('gen-garment-color'),
+      genGarmentDesc: document.getElementById('gen-garment-desc'),
+
+      drawToolBtns: document.querySelectorAll('[data-draw-tool]'),
+      polyCloseBtn: document.getElementById('btn-poly-close'),
+      polyUndoBtn: document.getElementById('btn-poly-undo'),
+      polySampleBtn: document.getElementById('btn-poly-sample'),
+      polyClearBtn: document.getElementById('btn-poly-clear'),
+      maskPreviewCanvas: document.getElementById('mask-preview-canvas'),
+      maskDimensionReadout: document.getElementById('mask-dimension-readout'),
+      downloadMaskBtn: document.getElementById('btn-download-mask'),
+      overrideBaseUrlInput: document.getElementById('input-override-base-url'),
+      overrideMaskUrlInput: document.getElementById('input-override-mask-url'),
+      regionCounterBadge: document.getElementById('region-counter-badge'),
+      regionsScrollList: document.getElementById('regions-scroll-list'),
+
+      actionBarTryon: document.getElementById('action-bar-tryon'),
+      actionBarEdit: document.getElementById('action-bar-edit'),
+      tryonPromptInput: document.getElementById('input-tryon-prompt'),
+      masterTryonBtn: document.getElementById('btn-master-tryon'),
+      editReadyHeadline: document.getElementById('edit-ready-headline'),
+      masterLocalEditBtn: document.getElementById('btn-master-local-edit'),
+
+      drawerBackdrop: document.getElementById('settings-drawer-backdrop'),
+      closeSettingsBtn: document.getElementById('btn-close-settings'),
+      apiBaseInput: document.getElementById('input-api-base'),
+      saveApiBaseBtn: document.getElementById('btn-save-api-base'),
+      resetApiBaseBtn: document.getElementById('btn-reset-api-base'),
+      inviteLoginForm: document.getElementById('form-invite-login'),
+      inviteCodeInput: document.getElementById('input-invite-code'),
+      checkHealthBtn: document.getElementById('btn-check-health'),
+      logoutSessionBtn: document.getElementById('btn-logout-session'),
+      manualTokenInput: document.getElementById('input-manual-token'),
+      saveManualTokenBtn: document.getElementById('btn-save-manual-token'),
+      sessionDiagnostic: document.getElementById('session-diagnostic'),
+      recoverJobInput: document.getElementById('input-recover-job-id'),
+      recoverJobBtn: document.getElementById('btn-recover-job'),
+
+      stageToast: document.getElementById('stage-toast'),
+    };
+  }
+
+  initSubControllers() {
+    this.camera = new CameraController({
+      videoEl: this.els.cameraVideo,
+      onStateChange: (camState) => this.handleCameraStateChange(camState),
+      onCaptured: (capture) => this.handleCameraCaptured(capture),
+    });
+
+    this.annotator = new PolygonAnnotationCanvas({
+      canvas: this.els.annotationCanvas,
+      maskPreviewCanvas: this.els.maskPreviewCanvas,
+      onChange: (annoState) => this.handleAnnotationChange(annoState),
+    });
+  }
+
+  populateStaticOptions() {
+    // 填充服装生成下拉品类
+    this.els.genGarmentCategory.innerHTML = GARMENT_CATEGORIES.map(
+      (cat) => `<option value="${cat}">${cat}</option>`
+    ).join('');
+
+    // 填充快捷灵感模板
+    this.els.garmentQuickTemplates.innerHTML = GARMENT_QUICK_TEMPLATES.map(
+      (tpl, idx) =>
+        `<button type="button" class="tpl-chip" data-tpl-idx="${idx}">+ ${tpl.label}</button>`
+    ).join('');
+
+    this.els.apiBaseInput.value = this.api.getApiBase();
+  }
+
+  bindEvents() {
+    window.addEventListener('resize', () => this.applyViewportScale());
+
+    // 视图缩放模式切换
+    this.els.viewModeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mode = btn.getAttribute('data-view-mode');
+        if (mode === 'fit' || mode === 'native') {
+          this.viewMode = mode;
+          try {
+            localStorage.setItem(STORAGE_KEYS.VIEW_MODE, mode);
+          } catch {
+            // ignore
+          }
+          this.applyViewportScale();
+        }
+      });
+    });
+
+    // 顶部设置抽屉开关
+    const openDrawer = () => {
+      this.els.apiBaseInput.value = this.api.getApiBase();
+      this.refreshSessionDiagnosticText();
+      this.els.drawerBackdrop.hidden = false;
+    };
+    this.els.openSettingsBtn.addEventListener('click', openDrawer);
+    this.els.statusBadgeBtn.addEventListener('click', openDrawer);
+    this.els.closeSettingsBtn.addEventListener('click', () => {
+      this.els.drawerBackdrop.hidden = true;
+    });
+    this.els.drawerBackdrop.addEventListener('click', (e) => {
+      if (e.target === this.els.drawerBackdrop) {
+        this.els.drawerBackdrop.hidden = true;
+      }
+    });
+
+    // 工作台 Tab 切换
+    this.els.tabBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.switchTab(btn.getAttribute('data-tab'));
+      });
+    });
+
+    // 镜面快捷开启局部精修标注
+    this.els.quickEditBtn.addEventListener('click', () => {
+      if (this.activeTab === 'edit') {
+        this.switchTab('wardrobe');
+      } else {
+        this.switchTab('edit');
+      }
+    });
+
+    // 镜面对比模式切换与滑杆
+    this.els.displayModeBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const dm = btn.getAttribute('data-display-mode');
+        this.setStageDisplayMode(dm);
+      });
+    });
+    this.els.compareSlider.addEventListener('input', (e) => {
+      this.els.compareLayer.style.setProperty('--split', `${e.target.value}%`);
+    });
+
+    // 摄像头取景控制
+    this.els.startCameraBtn.addEventListener('click', () => this.camera.start());
+    this.els.camMirrorBtn.addEventListener('click', () => this.camera.toggleMirror());
+    this.els.camCountdownBtn.addEventListener('click', () =>
+      this.camera.startCountdownCapture(3)
+    );
+    this.els.camSnapBtn.addEventListener('click', () => this.camera.captureFrame());
+    this.els.camCloseBtn.addEventListener('click', () => this.camera.stop());
+
+    this.els.resetDefaultPersonBtn.addEventListener('click', () =>
+      this.fallbackToCameraTestPerson()
+    );
+    this.els.fallbackTestPersonBtn.addEventListener('click', () => {
+      this.els.cameraFallbackModal.hidden = true;
+      this.fallbackToCameraTestPerson();
+    });
+    this.els.closeFallbackBtn.addEventListener('click', () => {
+      this.els.cameraFallbackModal.hidden = true;
+    });
+
+    // 本地上传全身人物照
+    this.els.personUploadInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const { dataUrl, width, height } = await fileToNormalizedDataUrl(file, {
+          maxEdge: 1500,
+        });
+        const id = 'upload-person-' + Date.now().toString(36);
+        const cleanTitle = file.name.replace(/\.[^.]+$/, '').slice(0, 24) || '上传全身照';
+        this.persons.splice(1, 0, {
+          id,
+          name: `本地人物 · ${cleanTitle}`,
+          subtitle: `${width} × ${height} · 本地上传`,
+          badge: '本地照片',
+          localSrc: dataUrl,
+          displaySrc: dataUrl,
+          remotePath: null,
+        });
+        this.els.personUploadHint.textContent = `已载入：${file.name} (${width}×${height})`;
+        this.selectPerson(id);
+        this.showToast('全身人物照片已就绪');
+      } catch (err) {
+        this.showToast(err.message);
+      }
+    });
+
+    // 本地上传服装图
+    this.els.garmentUploadInput.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      e.target.value = '';
+      if (!file) return;
+      try {
+        const { dataUrl } = await fileToNormalizedDataUrl(file, {
+          maxEdge: 1400,
+        });
+        const id = 'upload-garment-' + Date.now().toString(36);
+        const rawName = file.name.replace(/\.[^.]+$/, '').slice(0, 22) || '本地上传服装';
+        const chosenCat =
+          this.wardrobeFilter !== '全部' ? this.wardrobeFilter : '上衣';
+        this.garments.unshift({
+          id,
+          name: rawName,
+          category: chosenCat,
+          color: '本地实拍',
+          description: '本地上传单品图',
+          localSrc: dataUrl,
+          displaySrc: dataUrl,
+          remotePath: null,
+          origin: 'upload',
+        });
+        this.selectedGarmentId = id;
+        this.renderWardrobe();
+        this.renderSummarySlots();
+        this.showToast(`服装「${rawName}」已加入候选并选中`);
+      } catch (err) {
+        this.showToast(err.message);
+      }
+    });
+
+    // 只读同步云端衣橱
+    this.els.syncCloudWardrobeBtn.addEventListener('click', () =>
+      this.syncReadonlyCloudWardrobe()
+    );
+
+    // 快捷填充 AI 单品生成模板
+    this.els.garmentQuickTemplates.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-tpl-idx]');
+      if (!chip) return;
+      const tpl = GARMENT_QUICK_TEMPLATES[Number(chip.dataset.tplIdx)];
+      if (!tpl) return;
+      this.els.genGarmentName.value = tpl.name;
+      this.els.genGarmentCategory.value = tpl.category;
+      this.els.genGarmentColor.value = tpl.color;
+      this.els.genGarmentDesc.value = tpl.description;
+    });
+
+    // 提交 AI 单品生成 (POST /api/garments/generate)
+    this.els.garmentGenForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      this.handleSubmitGarmentGenerate();
+    });
+
+    // 局部编辑画布控制
+    this.els.drawToolBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tool = btn.getAttribute('data-draw-tool');
+        this.annotator.setTool(tool);
+        this.els.drawToolBtns.forEach((b) =>
+          b.setAttribute('aria-pressed', String(b === btn))
+        );
+      });
+    });
+    this.els.polyCloseBtn.addEventListener('click', () => {
+      if (!this.annotator.commitDraftPolygon()) {
+        this.showToast('请至少在镜面图像上点选 3 个顶点后再闭合多边形');
+      }
+    });
+    this.els.polyUndoBtn.addEventListener('click', () =>
+      this.annotator.undoLastVertexOrRegion()
+    );
+    this.els.polySampleBtn.addEventListener('click', () => {
+      this.annotator.loadSampleDualRegions();
+      this.showToast('已载入双区域局部精修示例（上衣 + 下装归一化选区）');
+    });
+    this.els.polyClearBtn.addEventListener('click', () =>
+      this.annotator.clearAll()
+    );
+    this.els.downloadMaskBtn.addEventListener('click', () =>
+      this.handleExportMaskPng()
+    );
+
+    // 主行动按钮：全身试穿 & 多区域局部精修
+    this.els.masterTryonBtn.addEventListener('click', () =>
+      this.handleSubmitTryOn()
+    );
+    this.els.masterLocalEditBtn.addEventListener('click', () =>
+      this.handleSubmitLocalEdit()
+    );
+
+    // 任务浮层控制
+    this.els.hideJobOverlayBtn.addEventListener('click', () => {
+      this.els.jobOverlay.hidden = true;
+    });
+    this.els.resumePollBtn.addEventListener('click', () => {
+      if (this.activeJob?.id) {
+        this.startJobPolling(this.activeJob.id, this.activeJob.kind, this.activeJob.beforeSrc);
+      }
+    });
+    this.els.recentJobCheckBtn.addEventListener('click', () => {
+      const code = this.els.recentJobCode.textContent?.trim();
+      if (code && code !== '--') {
+        this.manualRecoverJob(code);
+      }
+    });
+
+    // 设置抽屉：API BASE 与邀请码登录
+    this.els.saveApiBaseBtn.addEventListener('click', () => {
+      const next = this.api.setApiBase(this.els.apiBaseInput.value);
+      this.els.apiBaseInput.value = next;
+      this.restoreSessionPassive();
+      this.refreshSessionDiagnosticText(`已保存 API BASE：${next}`);
+      this.showToast('后端 API BASE 地址已更新');
+    });
+    this.els.resetApiBaseBtn.addEventListener('click', () => {
+      const def = this.api.resetApiBase();
+      this.els.apiBaseInput.value = def;
+      this.restoreSessionPassive();
+      this.refreshSessionDiagnosticText(`已恢复默认公网地址：${def}`);
+      this.showToast('已恢复默认公网 API BASE');
+    });
+
+    this.els.inviteLoginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await this.handleInviteLogin();
+    });
+    this.els.checkHealthBtn.addEventListener('click', async () => {
+      await this.handleHealthCheck(true);
+    });
+    this.els.logoutSessionBtn.addEventListener('click', () => {
+      this.api.clearSession();
+      this.serviceState = 'offline';
+      this.updateServiceBadge();
+      this.refreshSessionDiagnosticText('已清除当前浏览器会话 Token，回到离线预览态。');
+      this.showToast('已退出登录会话');
+    });
+    this.els.saveManualTokenBtn.addEventListener('click', () => {
+      const raw = this.els.manualTokenInput.value.trim();
+      if (!raw) {
+        this.showToast('请先粘贴有效的 Bearer Token');
+        return;
+      }
+      this.api.saveSession({ token: raw, mediaToken: '' });
+      this.els.manualTokenInput.value = '';
+      this.serviceState = 'authenticated';
+      this.updateServiceBadge();
+      this.refreshSessionDiagnosticText('已手动写入 Bearer Token，可点击「健康检查」验证连通性。');
+      this.showToast('Bearer Token 已保存至当前会话');
+    });
+    this.els.recoverJobBtn.addEventListener('click', () => {
+      const jobId = this.els.recoverJobInput.value.trim();
+      if (!jobId) {
+        this.showToast('请输入业务任务 ID（UUID）');
+        return;
+      }
+      this.els.drawerBackdrop.hidden = true;
+      this.manualRecoverJob(jobId);
+    });
+  }
+
+  /* ======================== 视口缩放适配引擎 (2160×3840) ======================== */
+  applyViewportScale() {
+    const vw = Math.max(320, window.innerWidth || STAGE_WIDTH);
+    const vh = Math.max(320, window.innerHeight || STAGE_HEIGHT);
+    const aspect = vw / vh;
+    // 9:16 = 0.5625，兼容竖屏显示器与系统 100%/150%/200% DPI 缩放
+    const isPortraitTight = aspect >= 0.5 && aspect <= 0.62;
+
+    document.body.dataset.portraitTight = String(isPortraitTight);
+    document.body.dataset.viewMode = this.viewMode;
+
+    let scale = 1;
+    if (this.viewMode === 'fit') {
+      if (isPortraitTight) {
+        scale = Math.min(vw / STAGE_WIDTH, vh / STAGE_HEIGHT);
+      } else {
+        const margin = 32;
+        scale = Math.min(
+          Math.max(240, vw - margin) / STAGE_WIDTH,
+          Math.max(320, vh - margin) / STAGE_HEIGHT
+        );
+      }
+    }
+
+    const scaledW = Math.round(STAGE_WIDTH * scale);
+    const scaledH = Math.round(STAGE_HEIGHT * scale);
+
+    this.els.stageShell.style.width = `${scaledW}px`;
+    this.els.stageShell.style.height = `${scaledH}px`;
+    this.els.mirrorStage.style.transform = `scale(${scale})`;
+
+    const pct = Math.round(scale * 100);
+    this.els.dockScaleReadout.textContent =
+      this.viewMode === 'native'
+        ? '1:1 原生 2160×3840'
+        : `缩放 ${pct}% · ${vw}×${vh}`;
+
+    this.els.viewModeBtns.forEach((btn) => {
+      const m = btn.getAttribute('data-view-mode');
+      btn.setAttribute('aria-pressed', String(m === this.viewMode));
+    });
+  }
+
+  /* ======================== 会话与连接状态（被动恢复，不乱刷接口） ======================== */
+  restoreSessionPassive() {
+    const session = this.api.getSession();
+    if (session?.token) {
+      this.serviceState = 'authenticated';
+      this.hydrateAuthenticatedPresets();
+    } else {
+      this.serviceState = 'offline';
+    }
+    this.updateServiceBadge();
+  }
+
+  restoreLastJobPassive() {
+    try {
+      const saved = JSON.parse(
+        sessionStorage.getItem(STORAGE_KEYS.LAST_ACTIVE_JOB) || 'null'
+      );
+      if (saved?.id) {
+        this.els.recentJobBar.hidden = false;
+        this.els.recentJobCode.textContent = saved.id;
+        this.els.recoverJobInput.value = saved.id;
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  saveLastJobRecord(jobMeta) {
+    try {
+      sessionStorage.setItem(STORAGE_KEYS.LAST_ACTIVE_JOB, JSON.stringify(jobMeta));
+    } catch {
+      // ignore
+    }
+    if (jobMeta?.id) {
+      this.els.recentJobBar.hidden = false;
+      this.els.recentJobCode.textContent = jobMeta.id;
+      this.els.recoverJobInput.value = jobMeta.id;
+    }
+  }
+
+  updateServiceBadge() {
+    this.els.statusBadgeBtn.dataset.state = this.serviceState;
+    if (this.serviceState === 'online') {
+      this.els.statusBadgeText.textContent = '已就绪 · H3 引擎在线';
+    } else if (this.serviceState === 'authenticated') {
+      this.els.statusBadgeText.textContent = '已持有会话 · 点击校验服务';
+    } else {
+      this.els.statusBadgeText.textContent = '未登录 · 离线预览';
+    }
+  }
+
+  refreshSessionDiagnosticText(extraMessage = '') {
+    const session = this.api.getSession();
+    const base = this.api.getApiBase();
+    if (!session) {
+      this.els.sessionDiagnostic.textContent =
+        extraMessage ||
+        `当前未登录（API BASE: ${base}）。本地预览模式下不会向生产后端自动发送任何请求。`;
+      return;
+    }
+    const exp = new Date(session.expiresAt).toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+    this.els.sessionDiagnostic.textContent =
+      extraMessage ||
+      `已登录共享会话（有效至 ${exp}，mediaToken: ${
+        session.mediaToken ? '已签发' : '使用 Bearer Blob 模式'
+      }）。`;
+  }
+
+  async handleInviteLogin() {
+    this.api.setApiBase(this.els.apiBaseInput.value);
+    this.els.apiBaseInput.value = this.api.getApiBase();
+    const code = this.els.inviteCodeInput.value;
+
+    try {
+      this.refreshSessionDiagnosticText('正在请求 POST /api/team/session 验证邀请码…');
+      await this.api.loginWithInviteCode(code);
+      this.els.inviteCodeInput.value = '';
+      this.serviceState = 'authenticated';
+      this.updateServiceBadge();
+      await this.handleHealthCheck(false);
+      await this.hydrateAuthenticatedPresets();
+      this.showToast('登录成功，已与原站共享会话凭证');
+    } catch (err) {
+      this.serviceState = this.api.getSession() ? 'authenticated' : 'offline';
+      this.updateServiceBadge();
+      this.refreshSessionDiagnosticText(`登录未完成：${err.message}`);
+      this.showToast(err.message);
+    }
+  }
+
+  async handleHealthCheck(notify = true) {
+    try {
+      const res = await this.api.checkHealth();
+      const imageOk = res?.image?.ok !== false;
+      this.serviceState = imageOk ? 'online' : 'authenticated';
+      this.updateServiceBadge();
+      const msg = imageOk
+        ? 'GET /api/health 校验通过：MiniMax H3 图像服务在线就绪。'
+        : `API 鉴权通过，但图像推理节点报告：${res?.image?.error || '待就绪'}`;
+      this.refreshSessionDiagnosticText(msg);
+      if (notify) this.showToast(msg);
+    } catch (err) {
+      this.serviceState = this.api.getSession() ? 'authenticated' : 'offline';
+      this.updateServiceBadge();
+      this.refreshSessionDiagnosticText(`健康检查异常：${err.message}`);
+      if (notify) this.showToast(err.message);
+    }
+  }
+
+  async hydrateAuthenticatedPresets() {
+    if (!this.api.getSession()) return;
+    // 在持有有效会话时，异步加载原站云端预置模特缩略图
+    for (const p of this.persons) {
+      if (p.remotePath) {
+        this.api
+          .resolveAuthenticatedImageUrl(p.remotePath)
+          .then((resolved) => {
+            if (resolved) {
+              p.displaySrc = resolved;
+              this.renderPersonGrid();
+            }
+          })
+          .catch(() => {});
+      }
+    }
+  }
+
+  async syncReadonlyCloudWardrobe() {
+    if (!this.api.getSession()) {
+      this.els.drawerBackdrop.hidden = false;
+      this.showToast('请先输入邀请码登录后再同步云端只读衣橱');
+      return;
+    }
+    try {
+      const cloudGarments = await this.api.fetchReadonlyWardrobe();
+      let added = 0;
+      for (const cg of cloudGarments) {
+        if (this.garments.some((g) => g.id === cg.id)) continue;
+        const resolvedUrl = await this.api.resolveAuthenticatedImageUrl(cg.image);
+        this.garments.push({
+          id: cg.id,
+          name: cg.name || '云端单品',
+          category: GARMENT_CATEGORIES.includes(cg.category) ? cg.category : '上衣',
+          color: cg.color || '云端衣橱',
+          description: '同步自云端只读衣橱',
+          localSrc: resolvedUrl,
+          displaySrc: resolvedUrl,
+          remotePath: cg.image,
+          origin: 'cloud',
+        });
+        added += 1;
+      }
+      this.renderWardrobe();
+      this.showToast(
+        added > 0
+          ? `已从云端只读同步 ${added} 件可穿单品`
+          : '云端可穿单品已是最新状态'
+      );
+    } catch (err) {
+      this.showToast(err.message);
+    }
+  }
+
+  /* ======================== 工作台分区与主舞台图像联动 ======================== */
+  switchTab(tabName) {
+    if (!['person', 'wardrobe', 'edit'].includes(tabName)) return;
+    this.activeTab = tabName;
+
+    this.els.tabBtns.forEach((btn) => {
+      const active = btn.getAttribute('data-tab') === tabName;
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    this.els.panelPerson.hidden = tabName !== 'person';
+    this.els.panelWardrobe.hidden = tabName !== 'wardrobe';
+    this.els.panelEdit.hidden = tabName !== 'edit';
+
+    const isEdit = tabName === 'edit';
+    this.els.actionBarTryon.hidden = isEdit;
+    this.els.actionBarEdit.hidden = !isEdit;
+    this.annotator.setEnabled(isEdit);
+
+    this.els.quickEditBtn.setAttribute('aria-pressed', String(isEdit));
+    this.els.quickEditLabel.textContent = isEdit
+      ? '退出局部标注返回试穿'
+      : '开启局部精修标注';
+    this.els.hudModeTag.dataset.mode = isEdit ? 'edit' : 'mirror';
+    this.els.hudModeTag.textContent = isEdit ? '多区域局部精修' : '全身镜面';
+    this.els.activeWorkflowBadge.textContent = isEdit
+      ? 'Local Edit 标注中'
+      : 'Try-On 就绪';
+
+    if (isEdit) {
+      // 局部精修态下展示精修基底单图以确保多边形坐标与原图像素 1:1 对齐
+      this.setStageSingleImage(
+        this.editBase.src,
+        `精修基底 · ${this.editBase.title}`
+      );
+    }
+  }
+
+  async syncStageImageMetrics(src) {
+    try {
+      const img = await loadImageElement(src);
+      const w = img.naturalWidth || 1280;
+      const h = img.naturalHeight || 1707;
+      this.stageDisplay.naturalWidth = w;
+      this.stageDisplay.naturalHeight = h;
+      this.els.imageFitBox.style.setProperty('--img-aspect', `${w} / ${h}`);
+      this.annotator.setImageDimensions(w, h);
+      if (this.activeTab === 'edit') {
+        this.editBase.width = w;
+        this.editBase.height = h;
+      }
+      this.updateMaskDimensionText();
+    } catch {
+      // keep previous aspect
+    }
+  }
+
+  setStageSingleImage(src, title) {
+    this.stageDisplay.mode = 'single';
+    this.stageDisplay.currentSrc = src;
+    this.stageDisplay.title = title;
+
+    this.els.stageMainImage.src = src;
+    this.els.ambientBg.src = src;
+    this.els.hudImageTitle.textContent = title;
+    this.els.compareLayer.hidden = true;
+    this.els.compareToggleGroup.hidden = !this.stageDisplay.afterSrc || this.activeTab === 'edit';
+
+    this.syncStageImageMetrics(src);
+  }
+
+  setStageResultComparison({ beforeSrc, afterSrc, beforeLabel, afterLabel, title }) {
+    this.stageDisplay.beforeSrc = beforeSrc;
+    this.stageDisplay.afterSrc = afterSrc;
+    this.stageDisplay.beforeLabel = beforeLabel || '原照片';
+    this.stageDisplay.afterLabel = afterLabel || 'AI 试穿';
+    this.stageDisplay.title = title;
+
+    // 最新生成结果自动成为默认局部精修候选基底
+    this.editBase.src = afterSrc;
+    this.editBase.title = title;
+
+    this.els.compareBeforeImg.src = beforeSrc;
+    this.els.compareAfterImg.src = afterSrc;
+    this.els.compareLeftLabel.textContent = this.stageDisplay.beforeLabel;
+    this.els.compareRightLabel.textContent = this.stageDisplay.afterLabel;
+    this.els.compareToggleGroup.hidden = false;
+
+    this.setStageDisplayMode('compare');
+    this.syncStageImageMetrics(afterSrc);
+  }
+
+  setStageDisplayMode(mode) {
+    if (!['after', 'compare', 'before'].includes(mode)) return;
+    this.stageDisplay.mode = mode;
+
+    this.els.displayModeBtns.forEach((btn) => {
+      btn.setAttribute(
+        'aria-pressed',
+        String(btn.getAttribute('data-display-mode') === mode)
+      );
+    });
+
+    if (mode === 'compare' && this.stageDisplay.beforeSrc && this.stageDisplay.afterSrc) {
+      this.els.stageMainImage.src = this.stageDisplay.afterSrc;
+      this.els.ambientBg.src = this.stageDisplay.afterSrc;
+      this.els.compareLayer.hidden = false;
+    } else if (mode === 'before' && this.stageDisplay.beforeSrc) {
+      this.els.stageMainImage.src = this.stageDisplay.beforeSrc;
+      this.els.ambientBg.src = this.stageDisplay.beforeSrc;
+      this.els.compareLayer.hidden = true;
+    } else if (this.stageDisplay.afterSrc) {
+      this.els.stageMainImage.src = this.stageDisplay.afterSrc;
+      this.els.ambientBg.src = this.stageDisplay.afterSrc;
+      this.els.compareLayer.hidden = true;
+    }
+    this.els.hudImageTitle.textContent = this.stageDisplay.title;
+  }
+
+  /* ======================== 人物选择与实时摄像头回调 ======================== */
+  async selectPerson(personId) {
+    const person = this.persons.find((p) => p.id === personId);
+    if (!person) return;
+
+    if (person.remotePath && this.api.getSession()) {
+      try {
+        const resolved = await this.api.resolveAuthenticatedImageUrl(person.remotePath);
+        if (resolved) person.displaySrc = resolved;
+      } catch {
+        // fallback to placeholder
+      }
+    } else if (person.remotePath && !this.api.getSession()) {
+      this.showToast('原站云端模特需登录后拉取高清原图，当前为您展示离线示意卡');
+    }
+
+    this.selectedPersonId = person.id;
+    this.stageDisplay.afterSrc = '';
+    this.editBase.src = person.displaySrc;
+    this.editBase.title = person.name;
+
+    this.setStageSingleImage(
+      person.displaySrc,
+      `${person.name} · ${person.subtitle.split('·')[0].trim()}`
+    );
+    this.renderPersonGrid();
+    this.renderSummarySlots();
+  }
+
+  fallbackToCameraTestPerson() {
+    this.camera.stop();
+    this.selectPerson('camera-test-person');
+    this.showToast('已切换至置顶「实景摄像头视角（测试）」全身人物图');
+  }
+
+  handleCameraStateChange({ active, mirrored, countdown, errorMessage }) {
+    this.els.cameraLiveLayer.hidden = !active;
+    this.els.cameraVideo.classList.toggle('mirrored', mirrored);
+    this.els.camMirrorBtn.textContent = `镜面翻转：${mirrored ? '开' : '关'}`;
+
+    if (countdown > 0) {
+      this.els.cameraCountdownBadge.hidden = false;
+      this.els.cameraCountdownBadge.textContent = String(countdown);
+    } else {
+      this.els.cameraCountdownBadge.hidden = true;
+    }
+
+    if (errorMessage) {
+      this.els.cameraFallbackReason.textContent = errorMessage;
+      this.els.cameraFallbackModal.hidden = false;
+    }
+  }
+
+  handleCameraCaptured({ dataUrl, width, height }) {
+    const id = 'cam-snap-' + Date.now().toString(36);
+    const timeStr = new Date().toLocaleTimeString('zh-CN', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    const record = {
+      id,
+      name: `实时镜面抓拍 (${timeStr})`,
+      subtitle: `${width} × ${height} · 摄像头定格`,
+      badge: '实景抓拍',
+      localSrc: dataUrl,
+      displaySrc: dataUrl,
+      remotePath: null,
+    };
+    this.persons.splice(1, 0, record);
+    this.pushHistoryItem({
+      id,
+      kind: 'capture',
+      badge: '镜头抓拍',
+      title: record.name,
+      meta: `${width} × ${height}`,
+      imageSrc: dataUrl,
+      beforeSrc: '',
+    });
+    this.selectPerson(id);
+    this.showToast('已定格抓拍当前镜面画面并设为试穿人物');
+  }
+
+  /* ======================== 业务接口提交与任务轮询恢复 ======================== */
+  ensureLoggedInOrOpenDrawer(actionLabel) {
+    if (this.api.getSession()?.token) return true;
+    this.els.drawerBackdrop.hidden = false;
+    this.refreshSessionDiagnosticText(
+      `准备执行「${actionLabel}」：请先输入课题组邀请码登录（或配置可用后端 BASE 地址）。`
+    );
+    this.showToast(`请先完成邀请码登录后再提交${actionLabel}`);
+    return false;
+  }
+
+  async handleSubmitTryOn() {
+    const person = this.persons.find((p) => p.id === this.selectedPersonId);
+    const garment = this.garments.find((g) => g.id === this.selectedGarmentId);
+    if (!person || !garment) {
+      this.showToast('请先选择一位试穿人物和一件目标服装');
+      return;
+    }
+    if (person.remotePath && person.displaySrc.startsWith('data:image/svg+xml')) {
+      this.showToast('当前选中的是离线云端模特占位卡，请切换至「实景摄像头视角（测试）」或先登录');
+      return;
+    }
+
+    if (!this.ensureLoggedInOrOpenDrawer('全身试穿')) return;
+
+    this.els.masterTryonBtn.disabled = true;
+    try {
+      const [personEncoded, garmentEncoded] = await Promise.all([
+        imageUrlToNormalizedDataUrl(person.displaySrc, { maxEdge: 1500 }),
+        imageUrlToNormalizedDataUrl(garment.displaySrc, { maxEdge: 1400 }),
+      ]);
+
+      const prompt = this.els.tryonPromptInput.value.trim();
+      const job = await this.api.submitTryOn({
+        personImage: personEncoded.dataUrl,
+        garmentImage: garmentEncoded.dataUrl,
+        garmentCategory: garment.category,
+        prompt,
+      });
+
+      this.startJobPolling(job.id, 'tryon', personEncoded.dataUrl, {
+        title: `试穿 · ${garment.name}`,
+      });
+    } catch (err) {
+      this.showToast(err.message);
+    } finally {
+      this.els.masterTryonBtn.disabled = false;
+    }
+  }
+
+  async handleSubmitGarmentGenerate() {
+    const name = this.els.genGarmentName.value.trim();
+    const category = this.els.genGarmentCategory.value.trim();
+    const color = this.els.genGarmentColor.value.trim();
+    const description = this.els.genGarmentDesc.value.trim();
+
+    if (!name || !category) {
+      this.showToast('请填写必填的单品名称（name）和服装品类（category）');
+      return;
+    }
+
+    if (!this.ensureLoggedInOrOpenDrawer('AI 衣橱单品生成')) return;
+
+    try {
+      const job = await this.api.submitGarmentGenerate({
+        name,
+        category,
+        color,
+        description,
+      });
+      this.startJobPolling(job.id, 'garment', '', {
+        title: name,
+        category,
+        color,
+        description,
+      });
+    } catch (err) {
+      this.showToast(err.message);
+    }
+  }
+
+  async handleExportMaskPng() {
+    const { regions } = this.annotator.getState();
+    if (!regions.length) {
+      this.showToast('请先在镜面画布上框选至少 1 个区域');
+      return;
+    }
+    try {
+      const ensuredRegions = regions.map((r, i) => ({
+        ...r,
+        prompt: r.prompt?.trim() || `区域 ${i + 1}`,
+      }));
+      const { maskPngDataUrl, width, height } = await buildLocalEditArtifacts({
+        baseSrc: this.editBase.src,
+        regions: ensuredRegions,
+      });
+      triggerImageDownload(maskPngDataUrl, `mirror-mask-${width}x${height}.png`);
+      this.showToast(`已导出 ${width}×${height} 等尺寸黑白合并 Mask PNG`);
+    } catch (err) {
+      this.showToast(err.message);
+    }
+  }
+
+  async handleSubmitLocalEdit() {
+    const { regions, draftCount } = this.annotator.getState();
+    if (draftCount >= 3 && regions.length === 0) {
+      this.annotator.commitDraftPolygon();
+    }
+    const latestRegions = this.annotator.getState().regions;
+
+    let artifacts;
+    try {
+      artifacts = await buildLocalEditArtifacts({
+        baseSrc: this.editBase.src,
+        regions: latestRegions,
+      });
+    } catch (err) {
+      this.showToast(err.message);
+      return;
+    }
+
+    if (!this.ensureLoggedInOrOpenDrawer('多区域局部精修')) return;
+
+    const overrideBase = this.els.overrideBaseUrlInput.value.trim();
+    const overrideMask = this.els.overrideMaskUrlInput.value.trim();
+    const baseImageUrl = overrideBase || artifacts.basePngDataUrl;
+    const maskImageUrl = overrideMask || artifacts.maskPngDataUrl;
+
+    this.els.masterLocalEditBtn.disabled = true;
+    try {
+      const job = await this.api.submitLocalEdit({
+        baseImageUrl,
+        maskImageUrl,
+        annotations: artifacts.annotations,
+      });
+      this.startJobPolling(job.id, 'edit', artifacts.basePngDataUrl, {
+        title: `局部精修（${artifacts.annotations.length} 区域）`,
+      });
+    } catch (err) {
+      this.showToast(err.message);
+    } finally {
+      this.els.masterLocalEditBtn.disabled = false;
+    }
+  }
+
+  startJobPolling(jobId, kind = 'tryon', beforeSrc = '', meta = {}) {
+    this.clearJobTimer();
+
+    this.activeJob = {
+      id: jobId,
+      kind,
+      beforeSrc,
+      meta,
+      startedAt: Date.now(),
+      timerId: null,
+      timedOut: false,
+    };
+
+    this.saveLastJobRecord({ id: jobId, kind, title: meta.title || kind });
+
+    this.els.jobOverlay.hidden = false;
+    this.els.jobSpinner.classList.remove('paused');
+    this.els.resumePollBtn.hidden = true;
+    this.els.jobPhaseKicker.textContent =
+      kind === 'garment'
+        ? 'AI 衣橱单品生成 · /api/garments/generate'
+        : kind === 'edit'
+        ? '多区域局部精修 · /api/local-edit'
+        : '人物全身试穿 · /api/generate';
+    this.els.jobHeadline.textContent = '已提交任务，正在查询 GPU 队列状态…';
+    this.els.jobIdReadout.textContent = jobId;
+    this.els.jobElapsedReadout.textContent = '0s';
+    this.els.jobHintText.textContent =
+      '正在通过业务 id 轮询 GET /api/jobs/{id}；若推理耗时较长可随时恢复查询，切勿盲目重复提交。';
+
+    const tick = async () => {
+      if (!this.activeJob || this.activeJob.id !== jobId) return;
+      const elapsedSec = Math.round((Date.now() - this.activeJob.startedAt) / 1000);
+      this.els.jobElapsedReadout.textContent = `${elapsedSec}s`;
+
+      if (Date.now() - this.activeJob.startedAt > POLL_TIMEOUT_MS) {
+        this.clearJobTimer();
+        this.activeJob.timedOut = true;
+        this.els.jobSpinner.classList.add('paused');
+        this.els.jobHeadline.textContent = '本轮轮询已达 90 秒保护上限';
+        this.els.jobHintText.textContent =
+          '任务仍在后端队列处理中。点击下方「继续查询该任务」即可使用原业务 ID 继续跟进，无需重发请求。';
+        this.els.resumePollBtn.hidden = false;
+        return;
+      }
+
+      try {
+        const job = await this.api.getJob(jobId);
+        if (job.status === 'succeeded' && job.image) {
+          this.clearJobTimer();
+          await this.handleJobSucceeded(job, kind, beforeSrc, meta);
+          return;
+        }
+        if (job.status === 'failed') {
+          this.clearJobTimer();
+          this.els.jobSpinner.classList.add('paused');
+          this.els.jobHeadline.textContent = '本次推理未能完成';
+          this.els.jobHintText.textContent =
+            job.error || '后端模型返回失败状态，请检查输入图片或稍后再试。';
+          return;
+        }
+
+        this.els.jobHeadline.textContent =
+          job.status === 'queued'
+            ? '任务排队中，等待共享 GPU 分配算力…'
+            : 'MiniMax H3 正在生成高清结果…';
+        if (job.connection_error) {
+          this.els.jobHintText.textContent = `连接提示：${job.connection_error}`;
+        }
+      } catch (err) {
+        this.clearJobTimer();
+        this.els.jobSpinner.classList.add('paused');
+        this.els.jobHeadline.textContent = '任务状态查询中断';
+        this.els.jobHintText.textContent = err.message;
+        this.els.resumePollBtn.hidden = false;
+        return;
+      }
+
+      this.activeJob.timerId = window.setTimeout(tick, POLL_INTERVAL_MS);
+    };
+
+    tick();
+  }
+
+  async manualRecoverJob(jobId) {
+    if (!this.ensureLoggedInOrOpenDrawer('恢复查询业务任务')) return;
+    this.startJobPolling(jobId, 'recover', this.stageDisplay.currentSrc, {
+      title: `恢复任务 · ${jobId.slice(0, 8)}`,
+    });
+  }
+
+  clearJobTimer() {
+    if (this.activeJob?.timerId) {
+      window.clearTimeout(this.activeJob.timerId);
+      this.activeJob.timerId = null;
+    }
+  }
+
+  async handleJobSucceeded(job, kind, beforeSrc, meta) {
+    this.els.jobOverlay.hidden = true;
+    const resolvedImg = await this.api.resolveAuthenticatedImageUrl(job.image);
+    const secs = job.seconds ? `${Number(job.seconds).toFixed(1)}s` : '已完成';
+    const dim =
+      job.size && job.height ? `${job.size}×${job.height} · ${secs}` : secs;
+
+    const effectiveMode = job.mode || kind;
+
+    if (effectiveMode === 'image' || kind === 'garment') {
+      const gName = job.product?.name || meta.title || job.label || 'AI 生成单品';
+      const gCat = job.product?.category || meta.category || '上衣';
+      const gColor = job.product?.color || meta.color || 'AI 制衣';
+
+      if (!this.garments.some((g) => g.id === job.id)) {
+        this.garments.unshift({
+          id: job.id,
+          name: gName,
+          category: GARMENT_CATEGORIES.includes(gCat) ? gCat : '上衣',
+          color: gColor,
+          description: meta.description || 'AI 生成白底商品图',
+          localSrc: resolvedImg,
+          displaySrc: resolvedImg,
+          remotePath: job.image,
+          origin: 'generated',
+        });
+      }
+      this.selectedGarmentId = job.id;
+      this.pushHistoryItem({
+        id: job.id,
+        kind: 'garment',
+        badge: 'AI 单品',
+        title: gName,
+        meta: dim,
+        imageSrc: resolvedImg,
+        beforeSrc: '',
+      });
+      this.renderWardrobe();
+      this.renderSummarySlots();
+      this.showToast(`单品「${gName}」已生成并选中，可一键发起全身试穿`);
+      return;
+    }
+
+    // 试穿或局部精修完成
+    let resolvedBefore = beforeSrc;
+    if (!resolvedBefore && job.person_image) {
+      resolvedBefore = await this.api
+        .resolveAuthenticatedImageUrl(job.person_image)
+        .catch(() => '');
+    }
+
+    const isEdit = effectiveMode === 'edit' || kind === 'edit';
+    const title = meta.title || (isEdit ? '多区域局部精修结果' : 'AI 全身试穿结果');
+
+    this.pushHistoryItem({
+      id: job.id,
+      kind: isEdit ? 'edit' : 'tryon',
+      badge: isEdit ? '局部精修' : 'AI 试穿',
+      title,
+      meta: dim,
+      imageSrc: resolvedImg,
+      beforeSrc: resolvedBefore || '',
+    });
+
+    if (this.activeTab === 'edit') {
+      this.annotator.clearAll();
+      this.switchTab('wardrobe');
+    }
+
+    if (resolvedBefore) {
+      this.setStageResultComparison({
+        beforeSrc: resolvedBefore,
+        afterSrc: resolvedImg,
+        beforeLabel: isEdit ? '精修前' : '原照片',
+        afterLabel: isEdit ? '局部精修' : 'AI 试穿',
+        title: `${title} · ${dim}`,
+      });
+    } else {
+      this.editBase.src = resolvedImg;
+      this.editBase.title = title;
+      this.setStageSingleImage(resolvedImg, `${title} · ${dim}`);
+    }
+
+    this.showToast(`${title}生成完成`);
+  }
+
+  /* ======================== 渲染各模块视图 ======================== */
+  pushHistoryItem(item) {
+    this.historyItems = [
+      item,
+      ...this.historyItems.filter((x) => x.id !== item.id),
+    ];
+    this.activeHistoryId = item.id;
+    this.renderFilmstrip();
+  }
+
+  renderAll() {
+    this.renderPersonGrid();
+    this.renderWardrobe();
+    this.renderSummarySlots();
+    this.renderFilmstrip();
+    this.handleAnnotationChange(this.annotator.getState());
+  }
+
+  renderPersonGrid() {
+    this.els.personGrid.innerHTML = this.persons
+      .map((p) => {
+        const selected = p.id === this.selectedPersonId;
+        return `
+          <button
+            type="button"
+            class="person-card ${p.isDefault ? 'is-default' : ''}"
+            data-person-id="${p.id}"
+            aria-pressed="${selected}"
+          >
+            <div class="person-card-photo">
+              <img src="${p.displaySrc}" alt="${p.name}" loading="lazy" />
+              <span class="person-badge">${p.badge}</span>
+              ${selected ? '<span class="person-selected-check" aria-hidden="true">✓</span>' : ''}
+            </div>
+            <div class="person-card-info">
+              <strong>${this.escapeHtml(p.name)}</strong>
+              <small>${this.escapeHtml(p.subtitle)}</small>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+
+    this.els.personGrid.querySelectorAll('[data-person-id]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectPerson(btn.getAttribute('data-person-id'));
+      });
+    });
+  }
+
+  renderWardrobe() {
+    const categories = ['全部', ...GARMENT_CATEGORIES];
+    this.els.categoryChips.innerHTML = categories
+      .map(
+        (cat) => `
+        <button
+          type="button"
+          data-cat="${cat}"
+          aria-pressed="${this.wardrobeFilter === cat}"
+        >${cat}</button>
+      `
+      )
+      .join('');
+
+    this.els.categoryChips.querySelectorAll('[data-cat]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.wardrobeFilter = btn.getAttribute('data-cat');
+        this.renderWardrobe();
+      });
+    });
+
+    const filtered =
+      this.wardrobeFilter === '全部'
+        ? this.garments
+        : this.garments.filter((g) => g.category === this.wardrobeFilter);
+
+    this.els.garmentCardsGrid.innerHTML = filtered
+      .map((g) => {
+        const selected = g.id === this.selectedGarmentId;
+        return `
+          <button
+            type="button"
+            class="garment-card"
+            data-garment-id="${g.id}"
+            aria-pressed="${selected}"
+          >
+            <span class="garment-cat-pill">${this.escapeHtml(g.category)}</span>
+            ${selected ? '<span class="person-selected-check" aria-hidden="true">✓</span>' : ''}
+            <div class="garment-card-thumb">
+              <img src="${g.displaySrc}" alt="${this.escapeHtml(g.name)}" loading="lazy" />
+            </div>
+            <div class="garment-card-meta">
+              <strong>${this.escapeHtml(g.name)}</strong>
+              <small>${this.escapeHtml(g.color || '标准色')} · ${this.escapeHtml(g.description || '')}</small>
+            </div>
+          </button>
+        `;
+      })
+      .join('');
+
+    this.els.garmentCardsGrid
+      .querySelectorAll('[data-garment-id]')
+      .forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.selectedGarmentId = btn.getAttribute('data-garment-id');
+          this.renderWardrobe();
+          this.renderSummarySlots();
+        });
+      });
+  }
+
+  renderSummarySlots() {
+    const person =
+      this.persons.find((p) => p.id === this.selectedPersonId) || this.persons[0];
+    const garment =
+      this.garments.find((g) => g.id === this.selectedGarmentId) ||
+      this.garments[0];
+
+    if (person) {
+      this.els.summaryPersonImg.src = person.displaySrc;
+      this.els.summaryPersonName.textContent = person.name;
+    }
+    if (garment) {
+      this.els.summaryGarmentImg.src = garment.displaySrc;
+      this.els.summaryGarmentCat.textContent = garment.category;
+      this.els.summaryGarmentName.textContent = garment.name;
+    }
+  }
+
+  renderFilmstrip() {
+    this.els.filmstripCount.textContent = `${this.historyItems.length} 张`;
+    this.els.filmstripList.innerHTML = this.historyItems
+      .map((item) => {
+        const active = item.id === this.activeHistoryId;
+        return `
+          <article class="film-item ${active ? 'active' : ''}" role="listitem" data-film-id="${item.id}">
+            <button type="button" class="film-main-click" data-film-view="${item.id}">
+              <div class="film-thumb">
+                <img src="${item.imageSrc}" alt="${this.escapeHtml(item.title)}" />
+              </div>
+              <div class="film-meta">
+                <span class="film-badge">${this.escapeHtml(item.badge)}</span>
+                <strong>${this.escapeHtml(item.title)}</strong>
+                <small>${this.escapeHtml(item.meta)}</small>
+              </div>
+            </button>
+            <div class="film-actions">
+              <button type="button" class="film-btn" data-film-edit="${item.id}">设为精修基底</button>
+              <button type="button" class="film-btn" data-film-save="${item.id}">下载保存</button>
+            </div>
+          </article>
+        `;
+      })
+      .join('');
+
+    this.els.filmstripList.querySelectorAll('[data-film-view]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = this.historyItems.find(
+          (x) => x.id === btn.getAttribute('data-film-view')
+        );
+        if (!item) return;
+        this.activeHistoryId = item.id;
+        this.renderFilmstrip();
+        if (item.beforeSrc && this.activeTab !== 'edit') {
+          this.setStageResultComparison({
+            beforeSrc: item.beforeSrc,
+            afterSrc: item.imageSrc,
+            beforeLabel: item.kind === 'edit' ? '精修前' : '原照片',
+            afterLabel: item.badge,
+            title: `${item.title} · ${item.meta}`,
+          });
+        } else {
+          this.setStageSingleImage(item.imageSrc, `${item.title} · ${item.meta}`);
+        }
+      });
+    });
+
+    this.els.filmstripList.querySelectorAll('[data-film-edit]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = this.historyItems.find(
+          (x) => x.id === btn.getAttribute('data-film-edit')
+        );
+        if (!item) return;
+        this.activeHistoryId = item.id;
+        this.editBase.src = item.imageSrc;
+        this.editBase.title = item.title;
+        this.annotator.clearAll();
+        this.switchTab('edit');
+        this.renderFilmstrip();
+        this.showToast(`已将「${item.title}」设为局部精修基底图`);
+      });
+    });
+
+    this.els.filmstripList.querySelectorAll('[data-film-save]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = this.historyItems.find(
+          (x) => x.id === btn.getAttribute('data-film-save')
+        );
+        if (!item) return;
+        triggerImageDownload(item.imageSrc, `mirror-${item.id}.png`);
+      });
+    });
+  }
+
+  updateMaskDimensionText() {
+    const count = this.annotator?.regions?.length || 0;
+    this.els.maskDimensionReadout.textContent = `基底尺寸：${this.stageDisplay.naturalWidth} × ${this.stageDisplay.naturalHeight} · 已选 ${count} / 8 区域`;
+  }
+
+  handleAnnotationChange(state) {
+    if (state.notice) {
+      this.showToast(state.notice);
+    }
+
+    const regions = state.regions || [];
+    this.els.regionCounterBadge.textContent = `${regions.length} / 8 区域`;
+    this.updateMaskDimensionText();
+
+    if (regions.length === 0) {
+      const draftTip =
+        state.draftCount > 0
+          ? `正在绘制多边形：已点选 ${state.draftCount} 个顶点（至少 3 点后点击起点或「闭合当前多边形」）`
+          : '尚未添加区域。请在上方全身镜面画布上点选多边形、拖拽矩形框选，或点击左侧「载入双区域示例」。';
+      this.els.editReadyHeadline.textContent = draftTip;
+      this.els.regionsScrollList.innerHTML = `<div class="region-empty-state">${this.escapeHtml(
+        draftTip
+      )}</div>`;
+      return;
+    }
+
+    const filledCount = regions.filter((r) => String(r.prompt || '').trim()).length;
+    this.els.editReadyHeadline.textContent = `已框选 ${regions.length} 个归一化区域（已填写 ${filledCount}/${regions.length} 条精修指令）`;
+
+    // 保留输入框焦点体验：仅当区域数量或顺序变化时全量重绘 DOM
+    const existingCards = this.els.regionsScrollList.querySelectorAll('[data-region-card]');
+    const sameIds =
+      existingCards.length === regions.length &&
+      Array.from(existingCards).every(
+        (el, i) => el.getAttribute('data-region-card') === regions[i].id
+      );
+
+    if (sameIds) {
+      existingCards.forEach((card, i) => {
+        card.classList.toggle('active', regions[i].id === state.activeRegionId);
+      });
+      return;
+    }
+
+    this.els.regionsScrollList.innerHTML = regions
+      .map((reg) => {
+        const xs = reg.points.map((p) => p[0]);
+        const ys = reg.points.map((p) => p[1]);
+        const boxText = `${reg.points.length} 顶点 · 归一化 X[${Math.min(...xs).toFixed(
+          2
+        )}–${Math.max(...xs).toFixed(2)}] Y[${Math.min(...ys).toFixed(2)}–${Math.max(
+          ...ys
+        ).toFixed(2)}]`;
+        const isActive = reg.id === state.activeRegionId;
+
+        return `
+          <div class="region-item-card ${isActive ? 'active' : ''}" data-region-card="${reg.id}">
+            <div class="region-item-head">
+              <span class="region-seq-tag" style="background:${reg.color.badge}">区域 #${reg.seq}</span>
+              <span class="region-coords-meta">${boxText}</span>
+              <button type="button" class="mini-pill-btn danger-text" data-remove-region="${reg.id}">
+                删除
+              </button>
+            </div>
+            <input
+              type="text"
+              class="region-prompt-input"
+              data-prompt-region="${reg.id}"
+              maxlength="3000"
+              value="${this.escapeHtml(reg.prompt || '')}"
+              placeholder="输入区域 #${reg.seq} 的服装修改描述（如：改为珍珠母贝排扣、缩短下摆、换成格纹面料）"
+            />
+          </div>
+        `;
+      })
+      .join('');
+
+    this.els.regionsScrollList
+      .querySelectorAll('[data-prompt-region]')
+      .forEach((input) => {
+        input.addEventListener('focus', () => {
+          this.annotator.selectRegion(input.getAttribute('data-prompt-region'));
+        });
+        input.addEventListener('input', () => {
+          this.annotator.updateRegionPrompt(
+            input.getAttribute('data-prompt-region'),
+            input.value
+          );
+        });
+      });
+
+    this.els.regionsScrollList
+      .querySelectorAll('[data-remove-region]')
+      .forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.annotator.removeRegion(btn.getAttribute('data-remove-region'));
+        });
+      });
+  }
+
+  showToast(message) {
+    if (!message) return;
+    if (this.toastTimer) window.clearTimeout(this.toastTimer);
+    this.els.stageToast.textContent = message;
+    this.els.stageToast.hidden = false;
+    this.toastTimer = window.setTimeout(() => {
+      this.els.stageToast.hidden = true;
+    }, 4200);
+  }
+
+  escapeHtml(str) {
+    return String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  window.__MIRROR_PORTRAIT_APP__ = new MirrorPortraitApp();
+});

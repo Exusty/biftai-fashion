@@ -98,69 +98,6 @@ export const PERSON_PRESETS = [
   },
 ];
 
-export const GARMENT_PRESETS = [
-  {
-    id: 'demo-shirt',
-    name: '浅蓝色棉质衬衫',
-    category: '上衣',
-    color: '浅蓝色',
-    description: '挺括纯棉府绸，宽松落肩剪裁，珍珠母贝纽扣',
-    localSrc: './mirror-screen/assets/garment-blue-shirt.png',
-    remotePath: '/images/shirt.png',
-    origin: 'preset',
-  },
-  {
-    id: 'preset-beige-cardigan',
-    name: '米色羊毛针织开衫',
-    category: '外套',
-    color: '米色',
-    description: '细密罗纹收口，V领单排扣温柔通勤开衫',
-    localSrc: './mirror-screen/assets/garment-beige-cardigan.png',
-    remotePath: '/images/8cc3463a-7e92-44bd-ba98-3a7e67008bcc.png',
-    origin: 'preset',
-  },
-  {
-    id: 'preset-navy-trench',
-    name: '藏蓝双排扣廓形风衣',
-    category: '外套',
-    color: '藏蓝色',
-    description: '经典枪挡翻领与束腰带设计，垂坠防风斜纹面料',
-    localSrc: './mirror-screen/assets/garment-navy-trench.png',
-    remotePath: null,
-    origin: 'preset',
-  },
-  {
-    id: 'preset-burgundy-dress',
-    name: '酒红收腰百褶连衣裙',
-    category: '连衣裙',
-    color: '酒红色',
-    description: '微光泽缎面拼风琴褶裙摆，优雅中长款廓形',
-    localSrc: './mirror-screen/assets/garment-burgundy-dress.png',
-    remotePath: null,
-    origin: 'preset',
-  },
-  {
-    id: 'preset-black-trousers',
-    name: '黑色高腰直筒西裤',
-    category: '下装',
-    color: '黑色',
-    description: '利落中缝烫迹线，修饰腿型垂感精纺西装料',
-    localSrc: './mirror-screen/assets/garment-black-trousers.png',
-    remotePath: '/images/53477f6a-f7cc-4f17-a9a4-bdbcad4baae3.png',
-    origin: 'preset',
-  },
-  {
-    id: 'preset-ivory-skirt',
-    name: '象牙白高腰百褶半裙',
-    category: '下装',
-    color: '象牙白',
-    description: '灵动A字风琴细褶，过膝中长款轻盈雪纺混纺',
-    localSrc: './mirror-screen/assets/garment-ivory-skirt.png',
-    remotePath: '/images/f86fb9e0-63c9-4284-a0d8-f145e02bf075.png',
-    origin: 'preset',
-  },
-];
-
 export const GARMENT_QUICK_TEMPLATES = [
   {
     label: '白色真丝衬衫',

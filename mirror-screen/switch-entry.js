@@ -6,6 +6,8 @@
   if (typeof window === 'undefined' || typeof document === 'undefined') return;
   if (document.getElementById('mirror-portrait-switch-host')) return;
 
+  if (window.parent !== window && new URLSearchParams(location.search).has('mirrorWorkspace')) return;
+
   function createEntry() {
     if (document.getElementById('mirror-portrait-switch-host')) return;
 

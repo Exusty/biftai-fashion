@@ -7,7 +7,6 @@ import {
   STORAGE_KEYS,
   GARMENT_CATEGORIES,
   PERSON_PRESETS,
-  GARMENT_PRESETS,
   GARMENT_QUICK_TEMPLATES,
 } from './presets.js';
 import {
@@ -45,13 +44,11 @@ class MirrorPortraitApp {
       ...p,
       displaySrc: p.localSrc,
     }));
-    this.garments = GARMENT_PRESETS.map((g) => ({
-      ...g,
-      displaySrc: g.localSrc,
-    }));
-
+    this.garments = [];
+    this.stockGeneration = 0;
+    this.stockStatus = '登录后查看线上库存，或上传自己的单品。';
     this.selectedPersonId = this.persons[0].id;
-    this.selectedGarmentId = this.garments[0].id;
+    this.selectedGarmentId = null;
 
     // 舞台当前展示与前后对比状态
     this.stageImageGeneration = 0;
@@ -100,6 +97,9 @@ class MirrorPortraitApp {
     this.populateStaticOptions();
     this.bindEvents();
     this.restoreSessionPassive();
+    if (location.origin === 'https://biftai.fashion' && this.api.getApiBase() === DEFAULT_API_BASE && !this.api.getSession()) {
+      this.startPublicSession();
+    }
     this.restoreLastJobPassive();
 
     this.applyViewportScale();
@@ -320,6 +320,23 @@ class MirrorPortraitApp {
     });
     wardrobe.addEventListener('keydown', event => {
       if (event.key === 'Escape') closeWardrobe();
+    });
+    const workspace = document.getElementById('site-workspace');
+    const frame = document.getElementById('site-frame');
+    for (const link of document.querySelectorAll('[data-site-route]')) {
+      link.addEventListener('click', event => {
+        event.preventDefault();
+        document.getElementById('site-menu').open = false;
+        workspace.hidden = false;
+        frame.src = link.href;
+        document.getElementById('close-workspace').focus();
+      });
+    }
+    document.getElementById('close-workspace').addEventListener('click', () => {
+      workspace.hidden = true;
+      frame.removeAttribute('src');
+      document.querySelector('#site-menu summary').focus();
+      if (this.api.getSession()) this.syncReadonlyCloudWardrobe();
     });
     const historyButton = document.getElementById('btn-show-history');
     historyButton.addEventListener('click', () => this.switchTab(document.body.dataset.tool === 'history' ? '' : 'history'));
@@ -543,6 +560,7 @@ class MirrorPortraitApp {
     });
     this.els.logoutSessionBtn.addEventListener('click', () => {
       this.api.clearSession();
+      this.resetCloudWardrobe();
       this.serviceState = 'offline';
       this.updateServiceBadge();
       this.refreshSessionDiagnosticText('已清除当前浏览器会话 Token，回到离线预览态。');
@@ -556,6 +574,7 @@ class MirrorPortraitApp {
       }
       this.api.saveSession({ token: raw, mediaToken: '' });
       this.els.manualTokenInput.value = '';
+      this.syncReadonlyCloudWardrobe();
       this.serviceState = 'authenticated';
       this.updateServiceBadge();
       this.refreshSessionDiagnosticText('已手动写入 Bearer Token，可点击「健康检查」验证连通性。');
@@ -617,10 +636,12 @@ class MirrorPortraitApp {
 
   /* ======================== 会话与连接状态（被动恢复，不乱刷接口） ======================== */
   restoreSessionPassive() {
+    this.resetCloudWardrobe();
     const session = this.api.getSession();
     if (session?.token) {
       this.serviceState = 'authenticated';
       this.hydrateAuthenticatedPresets();
+      this.syncReadonlyCloudWardrobe();
     } else {
       this.serviceState = 'offline';
     }
@@ -699,6 +720,7 @@ class MirrorPortraitApp {
       this.updateServiceBadge();
       await this.handleHealthCheck(false);
       await this.hydrateAuthenticatedPresets();
+      await this.syncReadonlyCloudWardrobe();
       this.showToast('登录成功，已与原站共享会话凭证');
     } catch (err) {
       this.serviceState = this.api.getSession() ? 'authenticated' : 'offline';
@@ -745,45 +767,58 @@ class MirrorPortraitApp {
     }
   }
 
-  async syncReadonlyCloudWardrobe() {
-    if (!this.api.getSession()) {
-      if (this.activeTab === 'wardrobe') this.switchTab('');
-      this.els.drawerBackdrop.hidden = false;
-      this.showToast('请先输入邀请码登录后再同步云端只读衣橱');
-      return;
-    }
+  async startPublicSession() {
     try {
-      const cloudGarments = await this.api.fetchReadonlyWardrobe();
-      let added = 0;
-      for (const cg of cloudGarments) {
-        if (this.garments.some((g) => g.id === cg.id)) continue;
-        // 仅接受当前 API BASE 同源受保护媒体路径的云端单品图片，防止外域地址诱导
-        const mediaCheck = this.api.parseTrustedMediaUrl(cg.image);
-        if (mediaCheck.kind !== 'trusted-media') continue;
-        const resolvedUrl = await this.api.resolveAuthenticatedImageUrl(cg.image);
-        if (!resolvedUrl) continue;
-        this.garments.push({
-          id: cg.id,
-          name: cg.name || '云端单品',
-          category: GARMENT_CATEGORIES.includes(cg.category) ? cg.category : '上衣',
-          color: cg.color || '云端衣橱',
-          description: '同步自云端只读衣橱',
-          localSrc: resolvedUrl,
-          displaySrc: resolvedUrl,
-          remotePath: cg.image,
-          origin: 'cloud',
-        });
-        added += 1;
-      }
+      await this.api.loginWithInviteCode('');
+      this.restoreSessionPassive();
+    } catch {
+      this.stockStatus = '库存连接失败，请在设置中登录后重试。';
       this.renderWardrobe();
-      this.showToast(
-        added > 0
-          ? `已从云端只读同步 ${added} 件可穿单品`
-          : '云端可穿单品已是最新状态'
-      );
-    } catch (err) {
-      this.showToast(err.message);
     }
+  }
+
+  resetCloudWardrobe() {
+    this.stockGeneration++;
+    this.garments = this.garments.filter(g => g.origin === 'upload');
+    this.selectedGarmentId = this.garments[0]?.id || null;
+    this.wardrobeFilter = '全部';
+    this.stockStatus = '登录后查看线上库存，或上传自己的单品。';
+    this.renderWardrobe();
+    this.renderSummarySlots();
+  }
+
+  async syncReadonlyCloudWardrobe() {
+    if (!this.ensureLoggedInOrOpenDrawer('同步库存')) return;
+    const generation = ++this.stockGeneration;
+    this.stockStatus = this.garments.length ? '' : '正在读取线上库存…';
+    this.renderWardrobe();
+    try {
+      const records = await this.api.fetchReadonlyWardrobe();
+      if (generation !== this.stockGeneration) return;
+      const stock = records.map(g => ({
+        id: g.id, name: g.name || '未命名单品', category: g.category || '未分类',
+        color: g.color || '', description: g.description || '', status: g.status,
+        displaySrc: this.api.buildMediaQueryUrl(g.image), remotePath: g.image, origin: 'cloud'
+      }));
+      // 常规会话的库存图按需加载；手工 Bearer 会话没有媒体查询令牌。
+      if (!this.api.getSession()?.mediaToken) {
+        for (const garment of stock) {
+          if (generation !== this.stockGeneration) return;
+          if (garment.remotePath) garment.displaySrc = await this.api.resolveAuthenticatedImageUrl(garment.remotePath);
+        }
+      }
+      if (generation !== this.stockGeneration) return;
+      const ids = new Set(stock.map(g => g.id));
+      this.garments = [...stock, ...this.garments.filter(g => g.origin !== 'cloud' && !ids.has(g.id))];
+      const selectable = this.garments.filter(g => g.displaySrc && (!g.status || g.status === '可穿'));
+      if (!selectable.some(g => g.id === this.selectedGarmentId)) this.selectedGarmentId = selectable[0]?.id || null;
+      this.stockStatus = stock.length ? '' : '线上衣橱暂无单品。';
+      this.renderSummarySlots();
+    } catch (err) {
+      if (generation !== this.stockGeneration) return;
+      this.stockStatus = '库存同步失败：' + err.message;
+    }
+    this.renderWardrobe();
   }
 
   /* ======================== 工作台分区与主舞台图像联动 ======================== */
@@ -810,6 +845,7 @@ class MirrorPortraitApp {
       element.inert = wardrobeOpen;
     }
     if (wardrobeOpen && !wasOpen) {
+      if (this.api.getSession()) this.syncReadonlyCloudWardrobe();
       this.els.panelWardrobe.scrollTop = 0;
       this.els.panelWardrobe.querySelectorAll('details').forEach(detail => { detail.open = false; });
       document.getElementById('wardrobe-close').focus({ preventScroll: true });
@@ -1036,7 +1072,11 @@ class MirrorPortraitApp {
   async handleSubmitTryOn() {
     const person = this.persons.find((p) => p.id === this.selectedPersonId);
     const garment = this.garments.find((g) => g.id === this.selectedGarmentId);
-    if (!person || !garment) {
+    if (!garment) {
+      this.switchTab('wardrobe');
+      return;
+    }
+    if (!person) {
       this.showToast('请先选择一位试穿人物和一件目标服装');
       return;
     }
@@ -1527,15 +1567,19 @@ class MirrorPortraitApp {
   }
 
   renderWardrobe() {
-    const categories = ['全部', ...GARMENT_CATEGORIES];
+    const present = new Set(this.garments.map(g => g.category));
+    const categories = ['全部', ...new Set([...GARMENT_CATEGORIES.filter(c => present.has(c)), ...present])];
+    if (!categories.includes(this.wardrobeFilter)) this.wardrobeFilter = '全部';
+    document.getElementById('stock-status').textContent = this.stockStatus;
+
     this.els.categoryChips.innerHTML = categories
       .map(
         (cat) => `
         <button
           type="button"
-          data-cat="${cat}"
+          data-cat="${this.escapeHtml(cat)}"
           aria-pressed="${this.wardrobeFilter === cat}"
-        >${cat}</button>
+        >${this.escapeHtml(cat)} ${cat === '全部' ? this.garments.length : this.garments.filter(g => g.category === cat).length}</button>
       `
       )
       .join('');
@@ -1559,17 +1603,18 @@ class MirrorPortraitApp {
           <button
             type="button"
             class="garment-card"
-            data-garment-id="${g.id}"
+            data-garment-id="${this.escapeHtml(g.id)}"
+            ${!g.displaySrc || (g.status && g.status !== '可穿') ? 'disabled' : ''}
             aria-pressed="${selected}"
           >
             <span class="garment-cat-pill">${this.escapeHtml(g.category)}</span>
             ${selected ? '<span class="person-selected-check" aria-hidden="true">✓</span>' : ''}
             <div class="garment-card-thumb">
-              <img src="${g.displaySrc}" alt="${this.escapeHtml(g.name)}" loading="lazy" />
+              ${g.displaySrc ? `<img src="${this.escapeHtml(g.displaySrc)}" alt="${this.escapeHtml(g.name)}" loading="lazy" />` : '暂无照片'}
             </div>
             <div class="garment-card-meta">
               <strong>${this.escapeHtml(g.name)}</strong>
-              <small>${this.escapeHtml(g.color || '标准色')} · ${this.escapeHtml(g.description || '')}</small>
+              <small>${this.escapeHtml([g.color, g.status, g.description].filter(Boolean).join(' · '))}</small>
             </div>
           </button>
         `;
@@ -1598,13 +1643,14 @@ class MirrorPortraitApp {
     const person =
       this.persons.find((p) => p.id === this.selectedPersonId) || this.persons[0];
     const garment =
-      this.garments.find((g) => g.id === this.selectedGarmentId) ||
-      this.garments[0];
+      this.garments.find((g) => g.id === this.selectedGarmentId);
 
     if (person) {
       this.els.summaryPersonImg.src = person.displaySrc;
       this.els.summaryPersonName.textContent = person.name;
     }
+    this.els.summaryGarmentImg.hidden = !garment;
+    if (!garment) this.els.summaryGarmentImg.removeAttribute('src');
     if (garment) {
       this.els.summaryGarmentImg.src = garment.displaySrc;
       this.els.summaryGarmentName.textContent = garment.name;

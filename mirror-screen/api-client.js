@@ -265,6 +265,7 @@ export class MirrorApiClient {
    * @param {string} code 邀请码（当服务端开启 MIRROR_PUBLIC_TEST=1 时支持空字符串）
    */
   async loginWithInviteCode(code) {
+    const base = this.getApiBase();
     const url = this.buildUrl('/api/team/session');
     let res;
     try {
@@ -290,6 +291,7 @@ export class MirrorApiClient {
       throw new Error(data?.error || `登录失败（HTTP ${res.status}）`);
     }
 
+    if (base !== this.getApiBase()) throw new Error('服务地址已切换，请重新登录');
     return this.saveSession(data);
   }
 
@@ -358,12 +360,8 @@ export class MirrorApiClient {
       method: 'GET',
       timeoutMs: 12000,
     });
-    const garments = Array.isArray(state?.garments)
-      ? state.garments.filter(
-          (g) => g && !g.archived && g.status === '可穿' && g.image
-        )
-      : [];
-    return garments;
+    if (!Array.isArray(state?.garments)) throw new Error('库存数据暂时无法读取');
+    return state.garments.filter(g => g?.id && !g.archived);
   }
 
   /**
@@ -532,6 +530,7 @@ export class MirrorApiClient {
         const res = await fetch(targetUrl, {
           method: 'GET',
           headers: { Authorization: `Bearer ${session.token}` },
+          redirect: 'error',
           signal: mergedSignal,
         });
         if (res.ok) {

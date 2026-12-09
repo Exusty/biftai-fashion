@@ -44,6 +44,17 @@
             </div>
 
             <div class="top-controls">
+                <details id="site-menu"><summary>全部功能</summary><nav aria-label="线上功能">
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/studio">标准试衣间</a>
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/assistant">搭配助手</a>
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/wardrobe">衣橱管理</a>
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/patterns">版型</a>
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/gallery">画廊</a>
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/shopping">购衣</a>
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/sizes">尺码</a>
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/settings">站点设置</a>
+                    <a data-site-route href="./index.html?mirrorWorkspace=1#/">首页与研究</a>
+                </nav></details>
 
 
               <button type="button" class="ctrl-btn" id="btn-open-settings">
@@ -416,6 +427,7 @@
                         </label>
                       </div>
                     </div>
+                    <p id="stock-status" role="status"></p>
                     <div class="garment-cards-grid" id="garment-cards-grid"></div>
                   </div>
 
@@ -480,6 +492,10 @@
                 </div>              </details>
             </section>
           </div>
+          <section id="site-workspace" hidden aria-label="线上功能">
+            <header><button id="close-workspace" type="button">← 返回试衣镜</button></header>
+            <div class="site-frame-host"><iframe id="site-frame" title="衣序线上工作台"></iframe></div>
+          </section>
           <!-- 4. 邀请码登录与 API 地址配置抽屉 -->
           <div class="drawer-backdrop" id="settings-drawer-backdrop" hidden>
             <aside class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">

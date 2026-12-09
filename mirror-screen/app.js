@@ -104,6 +104,7 @@ class MirrorPortraitApp {
 
     this.applyViewportScale();
     this.renderAll();
+    this.switchTab('');
     this.syncStageImageMetrics(this.stageDisplay.currentSrc);
   }
 
@@ -173,11 +174,9 @@ class MirrorPortraitApp {
       resumePollBtn: document.getElementById('btn-resume-poll'),
       hideJobOverlayBtn: document.getElementById('btn-hide-job-overlay'),
 
-      activeWorkflowBadge: document.getElementById('active-workflow-badge'),
       summaryPersonImg: document.getElementById('summary-person-img'),
       summaryPersonName: document.getElementById('summary-person-name'),
       summaryGarmentImg: document.getElementById('summary-garment-img'),
-      summaryGarmentCat: document.getElementById('summary-garment-cat'),
       summaryGarmentName: document.getElementById('summary-garment-name'),
       recentJobBar: document.getElementById('recent-job-bar'),
       recentJobCode: document.getElementById('recent-job-code'),
@@ -313,10 +312,14 @@ class MirrorPortraitApp {
       }
     });
 
+    const historyButton = document.getElementById('btn-show-history');
+    historyButton.addEventListener('click', () => this.switchTab(document.body.dataset.tool === 'history' ? '' : 'history'));
+    document.getElementById('btn-collapse-tools').addEventListener('click', () => this.switchTab(''));
     // 工作台 Tab 切换
     this.els.tabBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.switchTab(btn.getAttribute('data-tab'));
+        const tab = btn.dataset.tab;
+        this.switchTab(document.body.dataset.tool === tab ? '' : tab);
       });
     });
 
@@ -775,12 +778,17 @@ class MirrorPortraitApp {
 
   /* ======================== 工作台分区与主舞台图像联动 ======================== */
   switchTab(tabName) {
-    if (!['person', 'wardrobe', 'edit'].includes(tabName)) return;
+    if (!['', 'person', 'wardrobe', 'edit', 'history'].includes(tabName)) return;
+    document.body.dataset.tool = tabName;
+    document.getElementById('panel-history').hidden = tabName !== 'history';
+    document.getElementById('btn-show-history').setAttribute('aria-expanded', String(tabName === 'history'));
+    document.getElementById('tool-heading-title').textContent =
+      { person: '人物', wardrobe: '衣橱', edit: '局部精修', history: '试衣记录' }[tabName] || '';
     this.activeTab = tabName;
 
     this.els.tabBtns.forEach((btn) => {
       const active = btn.getAttribute('data-tab') === tabName;
-      btn.setAttribute('aria-selected', String(active));
+      btn.setAttribute('aria-expanded', String(active));
     });
 
     this.els.panelPerson.hidden = tabName !== 'person';
@@ -798,9 +806,7 @@ class MirrorPortraitApp {
       : '开启局部精修标注';
     this.els.hudModeTag.dataset.mode = isEdit ? 'edit' : 'mirror';
     this.els.hudModeTag.textContent = isEdit ? '多区域局部精修' : '全身镜面';
-    this.els.activeWorkflowBadge.textContent = isEdit
-      ? 'Local Edit 标注中'
-      : 'Try-On 就绪';
+
 
     if (isEdit) {
       // 局部精修态下展示精修基底单图以确保多边形坐标与原图像素 1:1 对齐
@@ -1569,7 +1575,6 @@ class MirrorPortraitApp {
     }
     if (garment) {
       this.els.summaryGarmentImg.src = garment.displaySrc;
-      this.els.summaryGarmentCat.textContent = garment.category;
       this.els.summaryGarmentName.textContent = garment.name;
     }
   }

@@ -16,13 +16,14 @@
   <body>
     <!-- 横屏桌面小视口预览时的快捷缩放/返回悬浮辅助条（9:16 竖屏真机下自动隐藏） -->
     <aside class="desktop-preview-dock" id="desktop-preview-dock" aria-label="桌面预览快捷控制">
-      <span class="dock-brand">Mirror · 2160×3840 预览</span>
+      <details><summary>显示选项</summary><div class="dock-options">
       <span class="dock-scale" id="dock-scale-readout">缩放 100%</span>
       <div class="dock-segmented" role="group" aria-label="视图比例模式">
         <button type="button" data-view-mode="fit" aria-pressed="true">自适应屏幕</button>
         <button type="button" data-view-mode="native" aria-pressed="false">1:1 原生 2160×3840</button>
       </div>
       <a class="dock-back" href="./index.html">返回标准网页版</a>
+      </div></details>
     </aside>
 
     <!-- 舞台视口承载容器 -->
@@ -43,36 +44,17 @@
             </div>
 
             <div class="top-controls">
-              <button
-                type="button"
-                class="status-pill"
-                id="btn-status-badge"
-                data-state="offline"
-                title="点击打开邀请码登录与 API 接口配置"
-              >
-                <i class="status-dot" aria-hidden="true"></i>
-                <span id="status-badge-text">未登录 · 离线预览</span>
-              </button>
+
 
               <button type="button" class="ctrl-btn" id="btn-open-settings">
                 <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="3"></circle>
                   <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                 </svg>
-                <span>连接设置</span>
+                <span>设置</span>
               </button>
 
-              <div class="scale-segmented" role="group" aria-label="屏幕缩放模式">
-                <button type="button" data-view-mode="fit" aria-pressed="true">自适应屏幕</button>
-                <button type="button" data-view-mode="native" aria-pressed="false">1:1 原生 2160×3840</button>
-              </div>
 
-              <a class="ctrl-btn back-link" href="./index.html" id="btn-back-standard">
-                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="m15 18-6-6 6-6" />
-                </svg>
-                <span>返回标准网页版</span>
-              </a>
             </div>
           </header>
 
@@ -209,93 +191,38 @@
               </div>
             </div>
 
-            <!-- 右侧：当前试穿组合与本次会话结果历史胶片栏 -->
-            <aside class="filmstrip-card" aria-label="当前组合与生成历史胶片栏">
-              <div class="pairing-summary-box">
-                <div class="section-mini-head">
-                  <h2>今天穿这身</h2>
-                  <span class="mini-tag" id="active-workflow-badge">Try-On 就绪</span>
-                </div>
-                <div class="pairing-slots">
-                  <div class="pair-slot">
-                    <div class="pair-thumb">
-                      <img id="summary-person-img" src="./mirror-screen/assets/camera-test-person.jpg" alt="当前人物缩略图" />
-                    </div>
-                    <div class="pair-caption">
-                      <small>试穿人物</small>
-                      <strong id="summary-person-name">实景摄像头视角（测试）</strong>
-                    </div>
-                  </div>
-                  <div class="pair-slot">
-                    <div class="pair-thumb garment-bg">
-                      <img id="summary-garment-img" src="./mirror-screen/assets/garment-blue-shirt.png" alt="当前单品缩略图" />
-                    </div>
-                    <div class="pair-caption">
-                      <small id="summary-garment-cat">上衣</small>
-                      <strong id="summary-garment-name">浅蓝色棉质衬衫</strong>
-                    </div>
-                  </div>
-                </div>
+            <nav class="mirror-rail rail-left" aria-label="试穿搭配">
+              <button id="tab-btn-person" data-tab="person" aria-controls="panel-person" aria-expanded="false"><img id="summary-person-img" alt=""><span>人物</span><small id="summary-person-name"></small></button>
+              <button id="tab-btn-wardrobe" data-tab="wardrobe" aria-controls="panel-wardrobe" aria-expanded="false"><img id="summary-garment-img" alt=""><span>衣橱</span><small id="summary-garment-name"></small></button>
+            </nav>
+            <nav class="mirror-rail rail-right" aria-label="试衣工具">
+              <button id="btn-show-history" aria-controls="panel-history" aria-expanded="false"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M5 9v7h7M6 15a11 11 0 1 1 2 8M16 9v8l5 3"/></svg><span>记录</span></button>
+              <button id="tab-btn-edit" data-tab="edit" aria-controls="panel-edit" aria-expanded="false"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m6 21 15-15 5 5-15 15-7 2zM18 9l5 5"/></svg><span>精修</span></button>
+            </nav>
+          </section>
 
-                <!-- 最近任务快速恢复条 -->
-                <div class="recent-job-bar" id="recent-job-bar" hidden>
-                  <div class="recent-job-info">
-                    <small>最近业务任务</small>
-                    <code id="recent-job-code">--</code>
-                  </div>
-                  <button type="button" class="mini-pill-btn" id="btn-recent-job-check">查询状态</button>
-                </div>
-              </div>
+          <!-- 3. 中下部：人体工学触控工作台（站立抬手舒适触控区） -->
+          <section class="workbench-zone" aria-label="试衣镜触控工作台">
+            <header class="tool-heading"><h2 id="tool-heading-title">人物</h2><button type="button" id="btn-collapse-tools" aria-label="收起面板">收起 ↑</button></header>
 
-              <div class="filmstrip-section">
+            <div class="workbench-body">
+              <section id="panel-history" hidden><div class="filmstrip-section">
                 <div class="section-mini-head">
                   <h2>试衣记录</h2>
                   <span class="mini-count" id="filmstrip-count">1 张</span>
                 </div>
                 <p class="filmstrip-tip">点选照片可继续精修或保存。</p>
                 <div class="filmstrip-list" id="filmstrip-list" role="list"></div>
-              </div>
-            </aside>
-          </section>
-
-          <!-- 3. 中下部：人体工学触控工作台（站立抬手舒适触控区） -->
-          <section class="workbench-zone" aria-label="试衣镜触控工作台">
-            <nav class="workbench-tabs" role="tablist" aria-label="工作台功能分区">
-              <button
-                type="button"
-                role="tab"
-                id="tab-btn-person"
-                data-tab="person"
-                aria-selected="true"
-                aria-controls="panel-person"
-              >
-                <span class="tab-label">人物</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-btn-wardrobe"
-                data-tab="wardrobe"
-                aria-selected="false"
-                aria-controls="panel-wardrobe"
-              >
-                <span class="tab-label">衣橱</span>
-              </button>
-              <button
-                type="button"
-                role="tab"
-                id="tab-btn-edit"
-                data-tab="edit"
-                aria-selected="false"
-                aria-controls="panel-edit"
-              >
-                <span class="tab-label">局部精修</span>
-              </button>
-            </nav>
-
-            <div class="workbench-body">
+              </div><div class="recent-job-bar" id="recent-job-bar" hidden>
+                  <div class="recent-job-info">
+                    <small>最近业务任务</small>
+                    <code id="recent-job-code">--</code>
+                  </div>
+                  <button type="button" class="mini-pill-btn" id="btn-recent-job-check">查询状态</button>
+                </div>
+              </section>
               <!-- Tab 1: 人物与摄像头源 -->
-              <div class="tab-panel" id="panel-person" role="tabpanel" aria-labelledby="tab-btn-person">
+              <div class="tab-panel" id="panel-person" role="region" aria-labelledby="tab-btn-person">
                 <div class="person-panel-layout">
                   <div class="person-presets-col">
                     <div class="panel-col-head">
@@ -354,7 +281,7 @@
               </div>
 
               <!-- Tab 2: 衣橱 -->
-              <div class="tab-panel" id="panel-wardrobe" role="tabpanel" aria-labelledby="tab-btn-wardrobe" hidden>
+              <div class="tab-panel" id="panel-wardrobe" role="region" aria-labelledby="tab-btn-wardrobe" hidden>
                 <div class="wardrobe-panel-layout">
                   <div class="wardrobe-picker-col">
                     <div class="wardrobe-toolbar">
@@ -436,7 +363,7 @@
               </div>
 
               <!-- Tab 3: 多区域局部精修 (Local Edit) -->
-              <div class="tab-panel" id="panel-edit" role="tabpanel" aria-labelledby="tab-btn-edit" hidden>
+              <div class="tab-panel" id="panel-edit" role="region" aria-labelledby="tab-btn-edit" hidden>
                 <div class="edit-panel-layout">
                   <div class="edit-tools-col">
                     <div class="panel-col-head">
@@ -536,7 +463,7 @@
                   />
                 </div>
                 <button type="button" class="cta-master-btn" id="btn-master-tryon">
-                  <span>一键全身试穿</span>
+                  <span>试穿</span>
                   <small id="cta-tryon-sub">使用当前人物与单品</small>
                 </button>
               </div>
@@ -560,7 +487,16 @@
             <aside class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
               <header class="drawer-head">
                 <div>
-                  <p class="drawer-kicker">API Contract &amp; Team Session</p>
+                                <button
+                type="button"
+                class="status-pill"
+                id="btn-status-badge"
+                data-state="offline"
+                title="点击打开邀请码登录与 API 接口配置"
+              >
+                <i class="status-dot" aria-hidden="true"></i>
+                <span id="status-badge-text">未登录 · 离线预览</span>
+              </button>
                   <h2 id="drawer-title">连接设置</h2>
                 </div>
                 <button type="button" class="icon-close-btn" id="btn-close-settings" aria-label="关闭设置抽屉">
@@ -569,6 +505,17 @@
               </header>
 
               <div class="drawer-body">
+                <section class="drawer-card"><h3>显示与导航</h3>              <div class="scale-segmented" role="group" aria-label="屏幕缩放模式">
+                <button type="button" data-view-mode="fit" aria-pressed="true">自适应屏幕</button>
+                <button type="button" data-view-mode="native" aria-pressed="false">1:1 原生 2160×3840</button>
+              </div>
+
+              <a class="ctrl-btn back-link" href="./index.html" id="btn-back-standard">
+                <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
+                <span>返回标准网页版</span>
+              </a></section>
                 <!-- 区块 A: API BASE 配置 -->
                 <section class="drawer-card">
                   <h3>1. 后端公网 BASE 地址（已含 <code>/mirror</code>）</h3>

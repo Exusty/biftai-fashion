@@ -17,7 +17,11 @@ import {
   buildLocalEditArtifacts,
   triggerImageDownload,
 } from './image-utils.js';
-import { MirrorApiClient } from './api-client.js';
+import {
+  MirrorApiClient,
+  DEFAULT_EDIT_IMAGE_HOSTS,
+  validateLocalEditImageUrl,
+} from './api-client.js';
 import { CameraController } from './camera-controller.js';
 import { PolygonAnnotationCanvas } from './polygon-canvas.js';
 
@@ -84,8 +88,10 @@ class MirrorPortraitApp {
     ];
     this.activeHistoryId = 'init-camera-test';
 
-    // 异步业务任务轮询状态
-    this.activeJob = null; // { id, kind, beforeSrc, startedAt, timerId, timedOut }
+    // 异步业务任务轮询状态（单调递增 sessionId 防止并发轮询竞态）
+    this.activeJob = null; // { sessionId, id, kind, beforeSrc, startedAt, timerId, timedOut }
+    this.pollGeneration = 0;
+    this.pollAbortController = null;
     this.toastTimer = null;
 
     this.cacheDom();
@@ -207,6 +213,7 @@ class MirrorPortraitApp {
       polyClearBtn: document.getElementById('btn-poly-clear'),
       maskPreviewCanvas: document.getElementById('mask-preview-canvas'),
       maskDimensionReadout: document.getElementById('mask-dimension-readout'),
+      downloadAlignedBaseBtn: document.getElementById('btn-download-aligned-base'),
       downloadMaskBtn: document.getElementById('btn-download-mask'),
       overrideBaseUrlInput: document.getElementById('input-override-base-url'),
       overrideMaskUrlInput: document.getElementById('input-override-mask-url'),
@@ -218,6 +225,7 @@ class MirrorPortraitApp {
       tryonPromptInput: document.getElementById('input-tryon-prompt'),
       masterTryonBtn: document.getElementById('btn-master-tryon'),
       editReadyHeadline: document.getElementById('edit-ready-headline'),
+      editUrlStatusLine: document.getElementById('edit-url-status-line'),
       masterLocalEditBtn: document.getElementById('btn-master-local-edit'),
 
       drawerBackdrop: document.getElementById('settings-drawer-backdrop'),
@@ -460,8 +468,17 @@ class MirrorPortraitApp {
     this.els.polyClearBtn.addEventListener('click', () =>
       this.annotator.clearAll()
     );
+    this.els.downloadAlignedBaseBtn.addEventListener('click', () =>
+      this.handleExportAlignedBasePng()
+    );
     this.els.downloadMaskBtn.addEventListener('click', () =>
       this.handleExportMaskPng()
+    );
+    this.els.overrideBaseUrlInput.addEventListener('input', () =>
+      this.refreshEditUrlStatusHint()
+    );
+    this.els.overrideMaskUrlInput.addEventListener('input', () =>
+      this.refreshEditUrlStatusHint()
     );
 
     // 主行动按钮：全身试穿 & 多区域局部精修
@@ -726,7 +743,11 @@ class MirrorPortraitApp {
       let added = 0;
       for (const cg of cloudGarments) {
         if (this.garments.some((g) => g.id === cg.id)) continue;
+        // 仅接受当前 API BASE 同源受保护媒体路径的云端单品图片，防止外域地址诱导
+        const mediaCheck = this.api.parseTrustedMediaUrl(cg.image);
+        if (mediaCheck.kind !== 'trusted-media') continue;
         const resolvedUrl = await this.api.resolveAuthenticatedImageUrl(cg.image);
+        if (!resolvedUrl) continue;
         this.garments.push({
           id: cg.id,
           name: cg.name || '云端单品',
@@ -829,7 +850,10 @@ class MirrorPortraitApp {
     this.stageDisplay.afterLabel = afterLabel || 'AI 试穿';
     this.stageDisplay.title = title;
 
-    // 最新生成结果自动成为默认局部精修候选基底
+    // 最新生成结果自动成为默认局部精修候选基底，清空旧底图关联的白名单 URL 防止错配
+    if (this.editBase.src !== afterSrc) {
+      this.clearStaleLocalEditUrls();
+    }
     this.editBase.src = afterSrc;
     this.editBase.title = title;
 
@@ -888,6 +912,9 @@ class MirrorPortraitApp {
 
     this.selectedPersonId = person.id;
     this.stageDisplay.afterSrc = '';
+    if (this.editBase.src !== person.displaySrc) {
+      this.clearStaleLocalEditUrls();
+    }
     this.editBase.src = person.displaySrc;
     this.editBase.title = person.name;
 
@@ -905,10 +932,18 @@ class MirrorPortraitApp {
     this.showToast('已切换至置顶「实景摄像头视角（测试）」全身人物图');
   }
 
-  handleCameraStateChange({ active, mirrored, countdown, errorMessage }) {
+  handleCameraStateChange({ active, starting, mirrored, countdown, errorMessage }) {
     this.els.cameraLiveLayer.hidden = !active;
     this.els.cameraVideo.classList.toggle('mirrored', mirrored);
     this.els.camMirrorBtn.textContent = `镜面翻转：${mirrored ? '开' : '关'}`;
+    if (this.els.startCameraBtn) {
+      this.els.startCameraBtn.disabled = Boolean(starting || active);
+      this.els.startCameraBtn.textContent = starting
+        ? '正在连接摄像头…'
+        : active
+        ? '摄像头实时取景中'
+        : '开启实时摄像头取景';
+    }
 
     if (countdown > 0) {
       this.els.cameraCountdownBadge.hidden = false;
@@ -1034,6 +1069,47 @@ class MirrorPortraitApp {
     }
   }
 
+  clearStaleLocalEditUrls() {
+    if (this.els.overrideBaseUrlInput) this.els.overrideBaseUrlInput.value = '';
+    if (this.els.overrideMaskUrlInput) this.els.overrideMaskUrlInput.value = '';
+    this.refreshEditUrlStatusHint();
+  }
+
+  refreshEditUrlStatusHint() {
+    if (!this.els.editUrlStatusLine) return;
+    const rawBase = this.els.overrideBaseUrlInput?.value.trim() || '';
+    const rawMask = this.els.overrideMaskUrlInput?.value.trim() || '';
+    if (!rawBase && !rawMask) {
+      this.els.editUrlStatusLine.textContent = `必填：请先导出上方同尺寸底图与黑白蒙版并上传至白名单主机（${DEFAULT_EDIT_IMAGE_HOSTS.join(
+        ', '
+      )}），填入双 HTTPS 443 地址后提交`;
+      return;
+    }
+    try {
+      validateLocalEditImageUrl(rawBase, '对齐底图地址（base_image_url）');
+      validateLocalEditImageUrl(rawMask, '合成黑白蒙版地址（mask_image_url）');
+      this.els.editUrlStatusLine.textContent =
+        '白名单双 HTTPS 地址格式校验通过，请确认两张图片与当前底图及多边形标注同尺寸对应';
+    } catch (err) {
+      this.els.editUrlStatusLine.textContent = `地址待修正：${err.message}`;
+    }
+  }
+
+  async handleExportAlignedBasePng() {
+    try {
+      const { basePngDataUrl, width, height } = await buildLocalEditArtifacts({
+        baseSrc: this.editBase.src,
+        regions: this.annotator.getState().regions,
+        requirePrompts: false,
+        allowEmptyRegions: true,
+      });
+      triggerImageDownload(basePngDataUrl, `mirror-base-${width}x${height}.png`);
+      this.showToast(`已导出 ${width}×${height} 对齐底图 PNG（与合成蒙版严格同尺寸）`);
+    } catch (err) {
+      this.showToast(err.message);
+    }
+  }
+
   async handleExportMaskPng() {
     const { regions } = this.annotator.getState();
     if (!regions.length) {
@@ -1041,51 +1117,71 @@ class MirrorPortraitApp {
       return;
     }
     try {
-      const ensuredRegions = regions.map((r, i) => ({
-        ...r,
-        prompt: r.prompt?.trim() || `区域 ${i + 1}`,
-      }));
       const { maskPngDataUrl, width, height } = await buildLocalEditArtifacts({
         baseSrc: this.editBase.src,
-        regions: ensuredRegions,
+        regions,
+        requirePrompts: false,
       });
       triggerImageDownload(maskPngDataUrl, `mirror-mask-${width}x${height}.png`);
-      this.showToast(`已导出 ${width}×${height} 等尺寸黑白合并 Mask PNG`);
+      this.showToast(`已导出 ${width}×${height} 合成黑白蒙版 PNG（与对齐底图严格同尺寸）`);
     } catch (err) {
       this.showToast(err.message);
     }
   }
 
   async handleSubmitLocalEdit() {
+    if (!this.editBase.src || this.stageDisplay.naturalWidth < 1 || this.stageDisplay.naturalHeight < 1) {
+      this.showToast('当前精修底图尚未就绪，请先选择有效的全身基底图');
+      return;
+    }
+
     const { regions, draftCount } = this.annotator.getState();
     if (draftCount >= 3 && regions.length === 0) {
       this.annotator.commitDraftPolygon();
     }
     const latestRegions = this.annotator.getState().regions;
 
+    // 1. 严格校验基于当前底图尺寸的 1~8 区多边形顶点与非空描述
     let artifacts;
     try {
       artifacts = await buildLocalEditArtifacts({
         baseSrc: this.editBase.src,
         regions: latestRegions,
+        requirePrompts: true,
       });
     } catch (err) {
       this.showToast(err.message);
       return;
     }
 
-    if (!this.ensureLoggedInOrOpenDrawer('多区域局部精修')) return;
+    // 2. 严格校验必填白名单双 HTTPS URL（严禁回退使用本地 Data URL，不合规绝不发起网络请求）
+    const rawBaseUrl = this.els.overrideBaseUrlInput.value.trim();
+    const rawMaskUrl = this.els.overrideMaskUrlInput.value.trim();
+    let validBaseUrl;
+    let validMaskUrl;
+    try {
+      validBaseUrl = validateLocalEditImageUrl(
+        rawBaseUrl,
+        '对齐底图地址（base_image_url）'
+      );
+      validMaskUrl = validateLocalEditImageUrl(
+        rawMaskUrl,
+        '合成黑白蒙版地址（mask_image_url）'
+      );
+    } catch (err) {
+      this.refreshEditUrlStatusHint();
+      this.showToast(err.message);
+      return;
+    }
 
-    const overrideBase = this.els.overrideBaseUrlInput.value.trim();
-    const overrideMask = this.els.overrideMaskUrlInput.value.trim();
-    const baseImageUrl = overrideBase || artifacts.basePngDataUrl;
-    const maskImageUrl = overrideMask || artifacts.maskPngDataUrl;
+    // 3. 校验登录态后发起 POST /api/local-edit
+    if (!this.ensureLoggedInOrOpenDrawer('多区域局部精修')) return;
 
     this.els.masterLocalEditBtn.disabled = true;
     try {
       const job = await this.api.submitLocalEdit({
-        baseImageUrl,
-        maskImageUrl,
+        baseImageUrl: validBaseUrl,
+        maskImageUrl: validMaskUrl,
         annotations: artifacts.annotations,
       });
       this.startJobPolling(job.id, 'edit', artifacts.basePngDataUrl, {
@@ -1098,10 +1194,23 @@ class MirrorPortraitApp {
     }
   }
 
+  isPollSessionActive(sessionId) {
+    return (
+      this.pollGeneration === sessionId &&
+      Boolean(this.activeJob) &&
+      this.activeJob.sessionId === sessionId
+    );
+  }
+
   startJobPolling(jobId, kind = 'tryon', beforeSrc = '', meta = {}) {
     this.clearJobTimer();
 
+    const sessionId = ++this.pollGeneration;
+    const abortCtrl = new AbortController();
+    this.pollAbortController = abortCtrl;
+
     this.activeJob = {
+      sessionId,
       id: jobId,
       kind,
       beforeSrc,
@@ -1129,12 +1238,16 @@ class MirrorPortraitApp {
       '正在通过业务 id 轮询 GET /api/jobs/{id}；若推理耗时较长可随时恢复查询，切勿盲目重复提交。';
 
     const tick = async () => {
-      if (!this.activeJob || this.activeJob.id !== jobId) return;
+      if (!this.isPollSessionActive(sessionId)) return;
       const elapsedSec = Math.round((Date.now() - this.activeJob.startedAt) / 1000);
       this.els.jobElapsedReadout.textContent = `${elapsedSec}s`;
 
       if (Date.now() - this.activeJob.startedAt > POLL_TIMEOUT_MS) {
-        this.clearJobTimer();
+        if (!this.isPollSessionActive(sessionId)) return;
+        if (this.activeJob.timerId) {
+          window.clearTimeout(this.activeJob.timerId);
+          this.activeJob.timerId = null;
+        }
         this.activeJob.timedOut = true;
         this.els.jobSpinner.classList.add('paused');
         this.els.jobHeadline.textContent = '本轮轮询已达 90 秒保护上限';
@@ -1145,14 +1258,30 @@ class MirrorPortraitApp {
       }
 
       try {
-        const job = await this.api.getJob(jobId);
+        const job = await this.api.getJob(jobId, { signal: abortCtrl.signal });
+        if (!this.isPollSessionActive(sessionId)) return;
+
         if (job.status === 'succeeded' && job.image) {
-          this.clearJobTimer();
-          await this.handleJobSucceeded(job, kind, beforeSrc, meta);
+          if (this.activeJob.timerId) {
+            window.clearTimeout(this.activeJob.timerId);
+            this.activeJob.timerId = null;
+          }
+          await this.handleJobSucceeded(
+            job,
+            kind,
+            beforeSrc,
+            meta,
+            sessionId,
+            abortCtrl.signal
+          );
           return;
         }
         if (job.status === 'failed') {
-          this.clearJobTimer();
+          if (!this.isPollSessionActive(sessionId)) return;
+          if (this.activeJob.timerId) {
+            window.clearTimeout(this.activeJob.timerId);
+            this.activeJob.timerId = null;
+          }
           this.els.jobSpinner.classList.add('paused');
           this.els.jobHeadline.textContent = '本次推理未能完成';
           this.els.jobHintText.textContent =
@@ -1168,7 +1297,13 @@ class MirrorPortraitApp {
           this.els.jobHintText.textContent = `连接提示：${job.connection_error}`;
         }
       } catch (err) {
-        this.clearJobTimer();
+        if (!this.isPollSessionActive(sessionId) || err?.name === 'AbortError') {
+          return;
+        }
+        if (this.activeJob.timerId) {
+          window.clearTimeout(this.activeJob.timerId);
+          this.activeJob.timerId = null;
+        }
         this.els.jobSpinner.classList.add('paused');
         this.els.jobHeadline.textContent = '任务状态查询中断';
         this.els.jobHintText.textContent = err.message;
@@ -1176,6 +1311,7 @@ class MirrorPortraitApp {
         return;
       }
 
+      if (!this.isPollSessionActive(sessionId)) return;
       this.activeJob.timerId = window.setTimeout(tick, POLL_INTERVAL_MS);
     };
 
@@ -1190,15 +1326,35 @@ class MirrorPortraitApp {
   }
 
   clearJobTimer() {
+    this.pollGeneration += 1;
+    if (this.pollAbortController) {
+      try {
+        this.pollAbortController.abort();
+      } catch {
+        // ignore
+      }
+      this.pollAbortController = null;
+    }
     if (this.activeJob?.timerId) {
       window.clearTimeout(this.activeJob.timerId);
       this.activeJob.timerId = null;
     }
   }
 
-  async handleJobSucceeded(job, kind, beforeSrc, meta) {
+  async handleJobSucceeded(job, kind, beforeSrc, meta, sessionId, signal) {
+    if (!this.isPollSessionActive(sessionId)) return;
+    const resolvedImg = await this.api.resolveAuthenticatedImageUrl(job.image, {
+      signal,
+    });
+    if (!this.isPollSessionActive(sessionId)) return;
+    if (!resolvedImg) {
+      this.els.jobSpinner.classList.add('paused');
+      this.els.jobHeadline.textContent = '结果图地址校验未通过';
+      this.els.jobHintText.textContent = '返回的结果图路径无效，请重试。';
+      return;
+    }
+
     this.els.jobOverlay.hidden = true;
-    const resolvedImg = await this.api.resolveAuthenticatedImageUrl(job.image);
     const secs = job.seconds ? `${Number(job.seconds).toFixed(1)}s` : '已完成';
     const dim =
       job.size && job.height ? `${job.size}×${job.height} · ${secs}` : secs;
@@ -1243,8 +1399,9 @@ class MirrorPortraitApp {
     let resolvedBefore = beforeSrc;
     if (!resolvedBefore && job.person_image) {
       resolvedBefore = await this.api
-        .resolveAuthenticatedImageUrl(job.person_image)
+        .resolveAuthenticatedImageUrl(job.person_image, { signal })
         .catch(() => '');
+      if (!this.isPollSessionActive(sessionId)) return;
     }
 
     const isEdit = effectiveMode === 'edit' || kind === 'edit';
@@ -1274,6 +1431,7 @@ class MirrorPortraitApp {
         title: `${title} · ${dim}`,
       });
     } else {
+      this.clearStaleLocalEditUrls();
       this.editBase.src = resolvedImg;
       this.editBase.title = title;
       this.setStageSingleImage(resolvedImg, `${title} · ${dim}`);
@@ -1297,6 +1455,7 @@ class MirrorPortraitApp {
     this.renderWardrobe();
     this.renderSummarySlots();
     this.renderFilmstrip();
+    this.refreshEditUrlStatusHint();
     this.handleAnnotationChange(this.annotator.getState());
   }
 
@@ -1466,6 +1625,9 @@ class MirrorPortraitApp {
         );
         if (!item) return;
         this.activeHistoryId = item.id;
+        if (this.editBase.src !== item.imageSrc) {
+          this.clearStaleLocalEditUrls();
+        }
         this.editBase.src = item.imageSrc;
         this.editBase.title = item.title;
         this.annotator.clearAll();

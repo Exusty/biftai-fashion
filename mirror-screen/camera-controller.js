@@ -17,14 +17,28 @@ export class CameraController {
     this.stream = null;
     this.mirrored = true;
     this.active = false;
+    this.starting = false;
+    this.startToken = 0;
     this.countdown = 0;
     this.countdownTimer = null;
     this.errorMessage = '';
   }
 
+  stopRawStream(stream) {
+    if (!stream || typeof stream.getTracks !== 'function') return;
+    for (const track of stream.getTracks()) {
+      try {
+        track.stop();
+      } catch {
+        // ignore
+      }
+    }
+  }
+
   emit() {
     this.onStateChange({
       active: this.active,
+      starting: this.starting,
       mirrored: this.mirrored,
       countdown: this.countdown,
       errorMessage: this.errorMessage,
@@ -32,6 +46,7 @@ export class CameraController {
   }
 
   async start() {
+    const myToken = ++this.startToken;
     this.clearCountdown();
     this.errorMessage = '';
 
@@ -40,6 +55,7 @@ export class CameraController {
       !navigator.mediaDevices ||
       typeof navigator.mediaDevices.getUserMedia !== 'function'
     ) {
+      this.starting = false;
       this.active = false;
       this.errorMessage =
         '当前环境未检测到可用摄像头接口（mediaDevices.getUserMedia），您可一键回退使用实景摄像头测试人物图。';
@@ -48,6 +64,9 @@ export class CameraController {
     }
 
     this.stopStreamOnly();
+    this.active = false;
+    this.starting = true;
+    this.emit();
 
     let mediaStream = null;
     try {
@@ -60,12 +79,19 @@ export class CameraController {
         },
       });
     } catch {
+      if (myToken !== this.startToken) {
+        return false;
+      }
       try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
           audio: false,
           video: true,
         });
       } catch (err) {
+        if (myToken !== this.startToken) {
+          return false;
+        }
+        this.starting = false;
         this.active = false;
         const reason =
           err?.name === 'NotAllowedError' || err?.name === 'PermissionDeniedError'
@@ -79,17 +105,49 @@ export class CameraController {
       }
     }
 
-    this.stream = mediaStream;
-    this.videoEl.srcObject = mediaStream;
-    this.videoEl.muted = true;
-    this.videoEl.playsInline = true;
-
-    try {
-      await this.videoEl.play();
-    } catch {
-      // autoplay handled
+    // 若等待授权期间已有新启动请求或已调用 stop()，立即回收过期流 tracks
+    if (myToken !== this.startToken) {
+      this.stopRawStream(mediaStream);
+      return false;
     }
 
+    try {
+      this.videoEl.srcObject = mediaStream;
+      this.videoEl.muted = true;
+      this.videoEl.playsInline = true;
+      await this.videoEl.play();
+    } catch {
+      this.stopRawStream(mediaStream);
+      try {
+        if (this.videoEl.srcObject === mediaStream) {
+          this.videoEl.srcObject = null;
+        }
+      } catch {
+        // ignore
+      }
+      if (myToken !== this.startToken) {
+        return false;
+      }
+      this.stream = null;
+      this.starting = false;
+      this.active = false;
+      this.errorMessage =
+        '摄像头视频流播放失败（可能受浏览器播放策略限制或设备被占用）。请点击下方按钮回退到「实景摄像头视角（测试）」人物图。';
+      this.emit();
+      return false;
+    }
+
+    // play() 异步返回后再次核对代际令牌
+    if (myToken !== this.startToken) {
+      this.stopRawStream(mediaStream);
+      if (this.videoEl.srcObject === mediaStream) {
+        this.videoEl.srcObject = null;
+      }
+      return false;
+    }
+
+    this.stream = mediaStream;
+    this.starting = false;
     this.active = true;
     this.errorMessage = '';
     this.emit();
@@ -160,13 +218,7 @@ export class CameraController {
 
   stopStreamOnly() {
     if (this.stream) {
-      for (const track of this.stream.getTracks()) {
-        try {
-          track.stop();
-        } catch {
-          // ignore
-        }
-      }
+      this.stopRawStream(this.stream);
       this.stream = null;
     }
     if (this.videoEl) {
@@ -175,6 +227,8 @@ export class CameraController {
   }
 
   stop() {
+    this.startToken += 1;
+    this.starting = false;
     this.clearCountdown();
     this.stopStreamOnly();
     this.active = false;

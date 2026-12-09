@@ -103,9 +103,20 @@ export async function imageUrlToNormalizedDataUrl(src, options = {}) {
  *   regions: Array<{ id: string, points: Array<[number, number]>, prompt: string }>
  * }} params
  */
-export async function buildLocalEditArtifacts({ baseSrc, regions }) {
-  if (!Array.isArray(regions) || regions.length < 1 || regions.length > 8) {
+export async function buildLocalEditArtifacts({
+  baseSrc,
+  regions = [],
+  requirePrompts = true,
+  allowEmptyRegions = false,
+}) {
+  if (
+    !allowEmptyRegions &&
+    (!Array.isArray(regions) || regions.length < 1 || regions.length > 8)
+  ) {
     throw new Error('局部精修需要框选 1 至 8 个多边形区域');
+  }
+  if (Array.isArray(regions) && regions.length > 8) {
+    throw new Error('局部精修最多支持 8 个多边形区域');
   }
 
   const img = await loadImageElement(baseSrc);
@@ -146,7 +157,7 @@ export async function buildLocalEditArtifacts({ baseSrc, regions }) {
 
   const annotations = regions.map((region, idx) => {
     const prompt = String(region.prompt || '').trim();
-    if (!prompt) {
+    if (requirePrompts && !prompt) {
       throw new Error(`请为区域 #${idx + 1} 填写局部精修描述`);
     }
     if (prompt.length > 3000) {

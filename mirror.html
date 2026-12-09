@@ -479,26 +479,39 @@
                         <canvas id="mask-preview-canvas" width="240" height="320" aria-label="黑白合并掩码实时预览"></canvas>
                       </div>
                       <div class="mask-meta">
-                        <strong>实时合并黑白 Mask 预览</strong>
+                        <strong>同尺寸底图与黑白蒙版导出</strong>
                         <p id="mask-dimension-readout">基底尺寸：1280 × 1707 · 已选 0 / 8 区域</p>
                         <div class="mask-export-btns">
-                          <button type="button" class="mini-pill-btn" id="btn-download-mask">导出 Mask PNG</button>
+                          <button type="button" class="mini-pill-btn" id="btn-download-aligned-base">
+                            导出对齐底图 PNG
+                          </button>
+                          <button type="button" class="mini-pill-btn" id="btn-download-mask">
+                            导出合成黑白蒙版 PNG
+                          </button>
                         </div>
-                        <details class="oss-url-details">
-                          <summary>白名单 HTTPS URL 覆盖（可选）</summary>
+                        <div class="oss-required-box">
+                          <div class="oss-required-title">
+                            <span class="req-badge">必填</span>
+                            <span>已托管白名单 HTTPS 地址（<code>fashion-design.oss-cn-beijing.aliyuncs.com</code>）</span>
+                          </div>
+                          <p class="oss-required-note">
+                            生产接口不接受本地 Data URL；请导出上方同尺寸底图与蒙版上传白名单 OSS 后填入双 HTTPS 443 地址，缺一或域名不符将拦截请求。
+                          </p>
                           <div class="oss-inputs">
                             <input
                               type="url"
                               id="input-override-base-url"
-                              placeholder="可选 base_image_url (https://...)"
+                              required
+                              placeholder="必填 base_image_url (https://fashion-design.oss-cn-beijing.aliyuncs.com/...)"
                             />
                             <input
                               type="url"
                               id="input-override-mask-url"
-                              placeholder="可选 mask_image_url (https://...)"
+                              required
+                              placeholder="必填 mask_image_url (https://fashion-design.oss-cn-beijing.aliyuncs.com/...)"
                             />
                           </div>
-                        </details>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -541,11 +554,11 @@
               <div class="action-bar-inner" id="action-bar-edit" hidden>
                 <div class="edit-summary-wrap">
                   <strong id="edit-ready-headline">请在镜面画布上框选 1–8 个区域并填写修改描述</strong>
-                  <p>自动合成等尺寸 <code>mask_image_url</code> 与归一化 <code>annotations</code> 提交 <code>POST /api/local-edit</code></p>
+                  <p id="edit-url-status-line">需提供与当前标注底图同尺寸的两项白名单 HTTPS URL（<code>base_image_url</code> 与 <code>mask_image_url</code>）方可提交 <code>POST /api/local-edit</code></p>
                 </div>
                 <button type="button" class="cta-master-btn accent-navy" id="btn-master-local-edit">
                   <span>提交多区域局部精修</span>
-                  <small>POST /api/local-edit · mode: "edit"</small>
+                  <small>POST /api/local-edit · 白名单双 HTTPS URL</small>
                 </button>
               </div>
             </footer>

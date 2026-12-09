@@ -11,7 +11,7 @@
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 30V14a8 8 0 0 1 16 0v16z' fill='%231A2150'/%3E%3Cpath d='M8 26h16v4H8z' fill='%23F6C91E'/%3E%3C/svg%3E"
     />
-    <link rel="stylesheet" href="./mirror-screen/styles.css" />
+    <link rel="stylesheet" href="./mirror-screen/styles.css?v=progress2" />
   </head>
   <body>
     <!-- 横屏桌面小视口预览时的快捷缩放/返回悬浮辅助条（9:16 竖屏真机下自动隐藏） -->
@@ -174,30 +174,11 @@
                   </div>
                 </div>
 
-                <!-- 任务排队 / 生成进度与超时恢复浮层 -->
                 <div class="job-progress-overlay" id="job-progress-overlay" hidden>
-                  <span class="scan-beam" aria-hidden="true"></span>
-                  <div class="job-status-card" role="status" aria-live="polite">
-                    <div class="job-spinner" id="job-spinner" aria-hidden="true"></div>
-                    <p class="job-phase-kicker" id="job-phase-kicker">MiniMax H3 推理任务</p>
-                    <h3 id="job-status-headline">正在排队等待 GPU 推理…</h3>
-                    <p class="job-meta-line">
-                      <span>业务 Job ID：</span>
-                      <code id="job-id-readout">--</code>
-                      <span class="job-elapsed" id="job-elapsed-readout">0s</span>
-                    </p>
-                    <p class="job-hint-text" id="job-hint-text">
-                      使用业务 id 查询 /api/jobs/{id}，超时可原地恢复查询，避免重复提交占满共享 GPU。
-                    </p>
-                    <div class="job-overlay-actions">
-                      <button type="button" class="action-btn primary" id="btn-resume-poll" hidden>
-                        继续查询该任务
-                      </button>
-                      <button type="button" class="action-btn" id="btn-hide-job-overlay">
-                        后台等待 / 先看镜面
-                      </button>
-                    </div>
-                  </div>
+                  <span role="status" id="job-status-headline">生成中</span>
+                  <div id="job-progress-track" role="progressbar" aria-labelledby="job-status-headline"></div>
+                  <button id="btn-resume-poll" type="button" hidden>继续查看</button>
+                  <button id="btn-hide-job-overlay" type="button" aria-label="收起进度">×</button>
                 </div>
               </div>
             </div>
@@ -432,16 +413,19 @@
                   </div>
 
                   <details class="design-garment"><summary>设计一件单品</summary><form class="garment-gen-card" id="form-garment-generate">
+                    <label class="field garment-brief">
+                      <span>描述你想生成的服装</span>
+                      <textarea id="gen-garment-desc" name="description" rows="3" maxlength="400" placeholder="例如：一件墨绿色亚麻短外套，落肩、宽袖口，配哑光木扣。"></textarea>
+                    </label>
                     <div class="quick-tpl-row" id="garment-quick-templates"></div>
 
                     <div class="form-grid-two">
                       <label class="field">
-                        <span>单品名称</span>
+                        <span>单品名称（选填）</span>
                         <input
                           type="text"
                           id="gen-garment-name"
                           name="name"
-                          required
                           maxlength="100"
                           placeholder="例如：白色立领真丝衬衫"
                         />
@@ -463,16 +447,7 @@
                           placeholder="例如：象牙白 / 藏蓝色"
                         />
                       </label>
-                      <label class="field">
-                        <span>款式与面料（选填）</span>
-                        <input
-                          type="text"
-                          id="gen-garment-desc"
-                          name="description"
-                          maxlength="400"
-                          placeholder="例如：桑蚕丝微光泽，法式暗门襟，宽松落肩长袖"
-                        />
-                      </label>
+
                     </div>
 
                     <button type="submit" class="action-btn primary full" id="btn-submit-garment-gen">
@@ -630,6 +605,6 @@
       </div>
     </div>
 
-    <script type="module" src="./mirror-screen/app.js"></script>
+    <script type="module" src="./mirror-screen/app.js?v=progress2"></script>
   </body>
 </html>

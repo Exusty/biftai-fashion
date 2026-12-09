@@ -165,12 +165,8 @@ class MirrorPortraitApp {
       closeFallbackBtn: document.getElementById('btn-close-fallback'),
 
       jobOverlay: document.getElementById('job-progress-overlay'),
-      jobSpinner: document.getElementById('job-spinner'),
-      jobPhaseKicker: document.getElementById('job-phase-kicker'),
+      jobTrack: document.getElementById('job-progress-track'),
       jobHeadline: document.getElementById('job-status-headline'),
-      jobIdReadout: document.getElementById('job-id-readout'),
-      jobElapsedReadout: document.getElementById('job-elapsed-readout'),
-      jobHintText: document.getElementById('job-hint-text'),
       resumePollBtn: document.getElementById('btn-resume-poll'),
       hideJobOverlayBtn: document.getElementById('btn-hide-job-overlay'),
 
@@ -525,7 +521,7 @@ class MirrorPortraitApp {
     });
     this.els.resumePollBtn.addEventListener('click', () => {
       if (this.activeJob?.id) {
-        this.startJobPolling(this.activeJob.id, this.activeJob.kind, this.activeJob.beforeSrc);
+        this.startJobPolling(this.activeJob.id, this.activeJob.kind, this.activeJob.beforeSrc, this.activeJob.meta);
       }
     });
     this.els.recentJobCheckBtn.addEventListener('click', () => {
@@ -1113,13 +1109,13 @@ class MirrorPortraitApp {
   }
 
   async handleSubmitGarmentGenerate() {
-    const name = this.els.genGarmentName.value.trim();
+    const description = this.els.genGarmentDesc.value.trim();
+    const name = this.els.genGarmentName.value.trim() || description.slice(0, 40);
     const category = this.els.genGarmentCategory.value.trim();
     const color = this.els.genGarmentColor.value.trim();
-    const description = this.els.genGarmentDesc.value.trim();
 
     if (!name || !category) {
-      this.showToast('请填写必填的单品名称（name）和服装品类（category）');
+      this.showToast('请描述想生成的服装，或填写单品名称。');
       return;
     }
 
@@ -1298,24 +1294,12 @@ class MirrorPortraitApp {
     this.saveLastJobRecord({ id: jobId, kind, title: meta.title || kind });
 
     this.els.jobOverlay.hidden = false;
-    this.els.jobSpinner.classList.remove('paused');
+    this.els.jobTrack.classList.remove('paused');
     this.els.resumePollBtn.hidden = true;
-    this.els.jobPhaseKicker.textContent =
-      kind === 'garment'
-        ? 'AI 衣橱单品生成 · /api/garments/generate'
-        : kind === 'edit'
-        ? '多区域局部精修 · /api/local-edit'
-        : '人物全身试穿 · /api/generate';
-    this.els.jobHeadline.textContent = '已提交任务，正在查询 GPU 队列状态…';
-    this.els.jobIdReadout.textContent = jobId;
-    this.els.jobElapsedReadout.textContent = '0s';
-    this.els.jobHintText.textContent =
-      '正在通过业务 id 轮询 GET /api/jobs/{id}；若推理耗时较长可随时恢复查询，切勿盲目重复提交。';
+    this.els.jobHeadline.textContent = '准备中';
 
     const tick = async () => {
       if (!this.isPollSessionActive(sessionId)) return;
-      const elapsedSec = Math.round((Date.now() - this.activeJob.startedAt) / 1000);
-      this.els.jobElapsedReadout.textContent = `${elapsedSec}s`;
 
       if (Date.now() - this.activeJob.startedAt > POLL_TIMEOUT_MS) {
         if (!this.isPollSessionActive(sessionId)) return;
@@ -1324,10 +1308,8 @@ class MirrorPortraitApp {
           this.activeJob.timerId = null;
         }
         this.activeJob.timedOut = true;
-        this.els.jobSpinner.classList.add('paused');
-        this.els.jobHeadline.textContent = '本轮轮询已达 90 秒保护上限';
-        this.els.jobHintText.textContent =
-          '任务仍在后端队列处理中。点击下方「继续查询该任务」即可使用原业务 ID 继续跟进，无需重发请求。';
+        this.els.jobTrack.classList.add('paused');
+        this.els.jobHeadline.textContent = '仍在处理中';
         this.els.resumePollBtn.hidden = false;
         return;
       }
@@ -1357,20 +1339,16 @@ class MirrorPortraitApp {
             window.clearTimeout(this.activeJob.timerId);
             this.activeJob.timerId = null;
           }
-          this.els.jobSpinner.classList.add('paused');
-          this.els.jobHeadline.textContent = '本次推理未能完成';
-          this.els.jobHintText.textContent =
-            job.error || '后端模型返回失败状态，请检查输入图片或稍后再试。';
+          this.els.jobTrack.classList.add('paused');
+          this.els.jobHeadline.textContent = '生成未完成';
           return;
         }
 
         this.els.jobHeadline.textContent =
           job.status === 'queued'
-            ? '任务排队中，等待共享 GPU 分配算力…'
-            : 'MiniMax H3 正在生成高清结果…';
-        if (job.connection_error) {
-          this.els.jobHintText.textContent = `连接提示：${job.connection_error}`;
-        }
+            ? '排队中'
+            : '生成中';
+
       } catch (err) {
         if (!this.isPollSessionActive(sessionId) || err?.name === 'AbortError') {
           return;
@@ -1379,9 +1357,8 @@ class MirrorPortraitApp {
           window.clearTimeout(this.activeJob.timerId);
           this.activeJob.timerId = null;
         }
-        this.els.jobSpinner.classList.add('paused');
-        this.els.jobHeadline.textContent = '任务状态查询中断';
-        this.els.jobHintText.textContent = err.message;
+        this.els.jobTrack.classList.add('paused');
+        this.els.jobHeadline.textContent = '连接已中断';
         this.els.resumePollBtn.hidden = false;
         return;
       }
@@ -1423,9 +1400,8 @@ class MirrorPortraitApp {
     });
     if (!this.isPollSessionActive(sessionId)) return;
     if (!resolvedImg) {
-      this.els.jobSpinner.classList.add('paused');
-      this.els.jobHeadline.textContent = '结果图地址校验未通过';
-      this.els.jobHintText.textContent = '返回的结果图路径无效，请重试。';
+      this.els.jobTrack.classList.add('paused');
+      this.els.jobHeadline.textContent = '图片暂不可用';
       return;
     }
 

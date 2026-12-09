@@ -280,88 +280,6 @@
                 </div>
               </div>
 
-              <!-- Tab 2: 衣橱 -->
-              <div class="tab-panel" id="panel-wardrobe" role="region" aria-labelledby="tab-btn-wardrobe" hidden>
-                <div class="wardrobe-panel-layout">
-                  <div class="wardrobe-picker-col">
-                    <div class="wardrobe-toolbar">
-                      <div class="category-chips" id="wardrobe-category-chips" role="group" aria-label="按服装品类筛选"></div>
-                      <div class="wardrobe-extra-btns">
-                        <button type="button" class="mini-pill-btn" id="btn-sync-cloud-wardrobe" title="只读拉取云端 /api/state 可穿单品">
-                          同步云端衣橱
-                        </button>
-                        <label class="mini-pill-btn upload-inline" for="input-garment-upload">
-                          + 本地上传服装图
-                          <input
-                            id="input-garment-upload"
-                            class="sr-only"
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp"
-                          />
-                        </label>
-                      </div>
-                    </div>
-                    <div class="garment-cards-grid" id="garment-cards-grid"></div>
-                  </div>
-
-                  <form class="garment-gen-card" id="form-garment-generate">
-                    <div class="gen-card-head">
-                      <div>
-                        <h3>设计一件单品</h3>
-                        <p>描述款式，生成的单品会加入衣橱。</p>
-                      </div>
-                    </div>
-
-                    <div class="quick-tpl-row" id="garment-quick-templates"></div>
-
-                    <div class="form-grid-two">
-                      <label class="field">
-                        <span>单品名称（必填 <code>name</code>）</span>
-                        <input
-                          type="text"
-                          id="gen-garment-name"
-                          name="name"
-                          required
-                          maxlength="100"
-                          placeholder="例如：白色立领真丝衬衫"
-                        />
-                      </label>
-                      <label class="field">
-                        <span>服装品类（必填 <code>category</code>）</span>
-                        <select id="gen-garment-category" name="category" required></select>
-                      </label>
-                    </div>
-
-                    <div class="form-grid-two">
-                      <label class="field">
-                        <span>主色调（选填 <code>color</code>）</span>
-                        <input
-                          type="text"
-                          id="gen-garment-color"
-                          name="color"
-                          maxlength="60"
-                          placeholder="例如：象牙白 / 藏蓝色"
-                        />
-                      </label>
-                      <label class="field">
-                        <span>款式与面料描述（选填 <code>description</code>）</span>
-                        <input
-                          type="text"
-                          id="gen-garment-desc"
-                          name="description"
-                          maxlength="400"
-                          placeholder="例如：桑蚕丝微光泽，法式暗门襟，宽松落肩长袖"
-                        />
-                      </label>
-                    </div>
-
-                    <button type="submit" class="action-btn primary full" id="btn-submit-garment-gen">
-                      生成 AI 衣橱新单品
-                    </button>
-                  </form>
-                </div>
-              </div>
-
               <!-- Tab 3: 多区域局部精修 (Local Edit) -->
               <div class="tab-panel" id="panel-edit" role="region" aria-labelledby="tab-btn-edit" hidden>
                 <div class="edit-panel-layout">
@@ -453,15 +371,7 @@
             <footer class="workbench-action-bar">
               <!-- 试穿行动模式（Tab 1 & Tab 2 显示） -->
               <div class="action-bar-inner" id="action-bar-tryon">
-                <div class="tryon-prompt-wrap">
-                  <label for="input-tryon-prompt">穿着细节补充（选填）</label>
-                  <input
-                    type="text"
-                    id="input-tryon-prompt"
-                    maxlength="500"
-                    placeholder="选填，例如：保留人物姿态与试衣镜环境光影，衬衫自然垂落或塞进裤腰"
-                  />
-                </div>
+
                 <button type="button" class="cta-master-btn" id="btn-master-tryon">
                   <span>试穿</span>
                   <small id="cta-tryon-sub">使用当前人物与单品</small>
@@ -482,6 +392,94 @@
             </footer>
           </section>
 
+          <div class="wardrobe-overlay" id="wardrobe-overlay" inert>
+            <section class="wardrobe-sheet" id="panel-wardrobe" role="dialog" aria-modal="true" aria-labelledby="wardrobe-title">
+              <header class="wardrobe-heading"><h2 id="wardrobe-title">衣橱</h2>
+                <button id="wardrobe-close" type="button" aria-label="关闭衣橱">×</button>
+              </header>
+              <div class="wardrobe-panel-layout">
+                  <div class="wardrobe-picker-col">
+                    <div class="wardrobe-toolbar">
+                      <div class="category-chips" id="wardrobe-category-chips" role="group" aria-label="按服装品类筛选"></div>
+                      <div class="wardrobe-extra-btns">
+                        <button type="button" class="mini-pill-btn" id="btn-sync-cloud-wardrobe" title="只读拉取云端 /api/state 可穿单品">
+                          同步衣橱
+                        </button>
+                        <label class="mini-pill-btn upload-inline" for="input-garment-upload">
+                          上传单品
+                          <input
+                            id="input-garment-upload"
+                            class="sr-only"
+                            type="file"
+                            accept="image/jpeg,image/png,image/webp"
+                          />
+                        </label>
+                      </div>
+                    </div>
+                    <div class="garment-cards-grid" id="garment-cards-grid"></div>
+                  </div>
+
+                  <details class="design-garment"><summary>设计一件单品</summary><form class="garment-gen-card" id="form-garment-generate">
+                    <div class="quick-tpl-row" id="garment-quick-templates"></div>
+
+                    <div class="form-grid-two">
+                      <label class="field">
+                        <span>单品名称</span>
+                        <input
+                          type="text"
+                          id="gen-garment-name"
+                          name="name"
+                          required
+                          maxlength="100"
+                          placeholder="例如：白色立领真丝衬衫"
+                        />
+                      </label>
+                      <label class="field">
+                        <span>品类</span>
+                        <select id="gen-garment-category" name="category" required></select>
+                      </label>
+                    </div>
+
+                    <div class="form-grid-two">
+                      <label class="field">
+                        <span>颜色（选填）</span>
+                        <input
+                          type="text"
+                          id="gen-garment-color"
+                          name="color"
+                          maxlength="60"
+                          placeholder="例如：象牙白 / 藏蓝色"
+                        />
+                      </label>
+                      <label class="field">
+                        <span>款式与面料（选填）</span>
+                        <input
+                          type="text"
+                          id="gen-garment-desc"
+                          name="description"
+                          maxlength="400"
+                          placeholder="例如：桑蚕丝微光泽，法式暗门襟，宽松落肩长袖"
+                        />
+                      </label>
+                    </div>
+
+                    <button type="submit" class="action-btn primary full" id="btn-submit-garment-gen">
+                      生成单品
+                    </button>
+                  </form></details>
+                </div>
+              <details class="wardrobe-notes"><summary>穿着细节</summary>
+                <div class="tryon-prompt-wrap">
+                  <label for="input-tryon-prompt">穿着细节补充（选填）</label>
+                  <input
+                    type="text"
+                    id="input-tryon-prompt"
+                    maxlength="500"
+                    placeholder="选填，例如：保留人物姿态与试衣镜环境光影，衬衫自然垂落或塞进裤腰"
+                  />
+                </div>              </details>
+            </section>
+          </div>
           <!-- 4. 邀请码登录与 API 地址配置抽屉 -->
           <div class="drawer-backdrop" id="settings-drawer-backdrop" hidden>
             <aside class="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title">

@@ -312,6 +312,15 @@ class MirrorPortraitApp {
       }
     });
 
+    const wardrobe = document.getElementById('wardrobe-overlay');
+    const closeWardrobe = () => this.switchTab('');
+    document.getElementById('wardrobe-close').addEventListener('click', closeWardrobe);
+    wardrobe.addEventListener('click', event => {
+      if (event.target === wardrobe) closeWardrobe();
+    });
+    wardrobe.addEventListener('keydown', event => {
+      if (event.key === 'Escape') closeWardrobe();
+    });
     const historyButton = document.getElementById('btn-show-history');
     historyButton.addEventListener('click', () => this.switchTab(document.body.dataset.tool === 'history' ? '' : 'history'));
     document.getElementById('btn-collapse-tools').addEventListener('click', () => this.switchTab(''));
@@ -326,7 +335,7 @@ class MirrorPortraitApp {
     // 镜面快捷开启局部精修标注
     this.els.quickEditBtn.addEventListener('click', () => {
       if (this.activeTab === 'edit') {
-        this.switchTab('wardrobe');
+        this.switchTab('');
       } else {
         this.switchTab('edit');
       }
@@ -738,6 +747,7 @@ class MirrorPortraitApp {
 
   async syncReadonlyCloudWardrobe() {
     if (!this.api.getSession()) {
+      if (this.activeTab === 'wardrobe') this.switchTab('');
       this.els.drawerBackdrop.hidden = false;
       this.showToast('请先输入邀请码登录后再同步云端只读衣橱');
       return;
@@ -792,7 +802,20 @@ class MirrorPortraitApp {
     });
 
     this.els.panelPerson.hidden = tabName !== 'person';
-    this.els.panelWardrobe.hidden = tabName !== 'wardrobe';
+    const wardrobeOpen = tabName === 'wardrobe';
+    const overlay = document.getElementById('wardrobe-overlay');
+    const wasOpen = !overlay.inert;
+    overlay.inert = !wardrobeOpen;
+    for (const element of document.querySelectorAll('.hero-mirror-zone, .top-bar, .workbench-zone, .desktop-preview-dock')) {
+      element.inert = wardrobeOpen;
+    }
+    if (wardrobeOpen && !wasOpen) {
+      this.els.panelWardrobe.scrollTop = 0;
+      this.els.panelWardrobe.querySelectorAll('details').forEach(detail => { detail.open = false; });
+      document.getElementById('wardrobe-close').focus({ preventScroll: true });
+    } else if (wasOpen && !wardrobeOpen) {
+      document.getElementById('tab-btn-wardrobe').focus({ preventScroll: true });
+    }
     this.els.panelEdit.hidden = tabName !== 'edit';
 
     const isEdit = tabName === 'edit';
@@ -1001,6 +1024,7 @@ class MirrorPortraitApp {
   /* ======================== 业务接口提交与任务轮询恢复 ======================== */
   ensureLoggedInOrOpenDrawer(actionLabel) {
     if (this.api.getSession()?.token) return true;
+    if (this.activeTab === 'wardrobe') this.switchTab('');
     this.els.drawerBackdrop.hidden = false;
     this.refreshSessionDiagnosticText(
       `准备执行「${actionLabel}」：请先输入课题组邀请码登录（或配置可用后端 BASE 地址）。`
@@ -1068,6 +1092,7 @@ class MirrorPortraitApp {
         color,
         description,
       });
+      if (this.activeTab === 'wardrobe') this.switchTab('');
       this.startJobPolling(job.id, 'garment', '', {
         title: name,
         category,
@@ -1429,7 +1454,7 @@ class MirrorPortraitApp {
 
     if (this.activeTab === 'edit') {
       this.annotator.clearAll();
-      this.switchTab('wardrobe');
+      this.switchTab('');
     }
 
     if (resolvedBefore) {
@@ -1558,6 +1583,13 @@ class MirrorPortraitApp {
           this.selectedGarmentId = btn.getAttribute('data-garment-id');
           this.renderWardrobe();
           this.renderSummarySlots();
+          this.switchTab('');
+          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            this.els.summaryGarmentImg.animate(
+              [{ transform: 'scale(.92)' }, { transform: 'scale(1.04)', offset: .55 }, { transform: 'scale(1)' }],
+              { duration: 340, easing: 'ease-out' }
+            );
+          }
         });
       });
   }

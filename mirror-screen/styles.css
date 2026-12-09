@@ -2313,3 +2313,45 @@ body[data-tool=""] .workbench-action-bar { margin-bottom: 200px; }
 .desktop-preview-dock summary { padding: 4px 8px; cursor: pointer; }
 .dock-options { display: flex; align-items: center; gap: 10px; padding: 8px; }
 .workbench-body .tab-panel { overflow: auto; }
+
+/* The wardrobe floats over the mirror, within the scaled portrait stage. */
+.wardrobe-overlay {
+  position: absolute; inset: 0; z-index: 38; display: grid; place-items: center;
+  background: rgb(30 29 39 / 18%); backdrop-filter: blur(12px);
+  visibility: hidden; opacity: 0; pointer-events: none;
+  transition: opacity 220ms ease, visibility 0s linear 280ms;
+}
+body[data-tool="wardrobe"] .wardrobe-overlay {
+  visibility: visible; opacity: 1; pointer-events: auto; transition-delay: 0s;
+}
+.wardrobe-sheet {
+  width: 1640px; max-height: 2800px; overflow-y: auto; overscroll-behavior: contain;
+  padding: 56px; background: rgb(249 249 252 / 96%); border: 2px solid rgb(255 255 255 / 85%);
+  border-radius: 58px; box-shadow: 0 32px 110px rgb(22 21 34 / 18%);
+  transform: translateY(32px) scale(.975); opacity: 0;
+  transition: transform 270ms cubic-bezier(.22,.8,.24,1), opacity 180ms ease;
+}
+body[data-tool="wardrobe"] .wardrobe-sheet { transform: none; opacity: 1; }
+.wardrobe-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 38px; }
+.wardrobe-heading h2 { font: 400 80px var(--display); margin: 0; }
+#wardrobe-close { background: #e7e7ed; border-radius: 50%; width: 88px; height: 88px; font-size: 54px; line-height: 1; }
+.wardrobe-sheet .wardrobe-panel-layout { display: block; height: auto; }
+.wardrobe-sheet .garment-cards-grid { flex: auto; grid-template-columns: repeat(3,minmax(0,1fr)); grid-auto-rows: 480px; max-height: 1270px; padding: 8px; }
+.wardrobe-sheet .garment-card { background: white; }
+.wardrobe-sheet .wardrobe-toolbar { gap: 20px; }
+.wardrobe-sheet details { border-top: 1px solid var(--line); margin-top: 32px; }
+.wardrobe-sheet summary { cursor: pointer; padding: 24px 0; font-size: 34px; }
+.wardrobe-sheet .garment-gen-card { background: transparent; border: none; padding: 8px 0; }
+.wardrobe-sheet .tryon-prompt-wrap { display: grid; }
+body[data-tool="wardrobe"] :is(.workbench-body,.tool-heading) { display: none; }
+body[data-tool="wardrobe"] .workbench-action-bar { margin-bottom: 200px; }
+body[data-tool="wardrobe"] #action-bar-tryon { justify-content: center; }
+.mirror-rail button, .cta-master-btn, .garment-card { transition: transform 180ms ease-out, background-color 180ms ease-out, border-color 180ms ease-out; }
+.mirror-rail button:active, .cta-master-btn:active, .garment-card:active { transform: scale(.97); }
+body[data-tool="person"] #panel-person, body[data-tool="history"] #panel-history, body[data-tool="edit"] #panel-edit {
+  animation: reveal-tools 240ms cubic-bezier(.22,.8,.24,1);
+}
+@keyframes reveal-tools { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .mirror-stage *, .mirror-stage *::before, .mirror-stage *::after { transition-duration: 0s !important; transition-delay: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; }
+}

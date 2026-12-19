@@ -80,6 +80,38 @@ main.list{gap:0}.list .stage.model{display:grid;width:100%;height:541px;aspect-r
 .catalog .btm{position:static}
 .resultView .feed img[alt]{object-fit:contain}
 
+#app.home main.list,#app.home .list .stage.model,#app.home .list .live{display:block;position:absolute;left:0;top:0;width:540px;height:960px;margin:0;padding:0;border-radius:0}
+.home .live .camStatus,.home .live .tick{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:90%;text-align:center;pointer-events:none}
+.home .camStatus button{pointer-events:auto}
+.home .bar{position:absolute;top:18px;right:18px;width:auto;height:auto;z-index:5;padding:0}
+.home .bar .brand{display:none}
+.home .bar .tools,.home .launcher,.home .cancelFloat,#app.home .panel.catalog{background:rgba(255,255,255,.68);border:1px solid #ffffff94;box-shadow:0 4px 24px #15121e16;backdrop-filter:blur(18px) saturate(118%);-webkit-backdrop-filter:blur(18px) saturate(118%);color:#252532}
+.home .tools{border-radius:30px;gap:0;padding:0 3px}
+.home .tools button{width:43px;height:44px;color:#292936}
+.home .launcher,.home .cancelFloat{position:absolute;right:22px;bottom:48px;border-radius:32px;height:56px;padding:0 20px;font-size:18px;gap:9px;z-index:3}
+.home .launcher svg{width:27px;height:27px}
+.home .cancelFloat,.home.opened .launcher,.home.shooting .launcher,.home.shooting .bar{display:none}
+.home.shooting .cancelFloat{display:flex}
+#app.home .panel.catalog{display:none;position:absolute;z-index:4;bottom:14px;left:14px;width:512px;height:auto;max-height:none;border-radius:26px;padding:6px 16px 25px;background:rgba(250,250,255,.72)}
+#app.home.opened:not(.shooting) .panel.catalog{display:block;animation:rise .18s ease-out}
+@keyframes rise{from{transform:translateY(12px);opacity:.5}to{transform:none;opacity:1}}
+.home .closetTop{position:absolute;left:14px;right:14px;top:6px;display:flex;justify-content:space-between;pointer-events:none}
+.home .closetTop button{width:44px;height:44px;pointer-events:auto}
+.home .closetTop svg{width:23px;height:23px}
+.home .liked svg{fill:#30303a}
+.home .lookName{color:#282832}
+.home .rackHead{padding:5px 0 8px;border:0}
+.home .catalog .grid{grid-template-rows:94px;min-height:94px}
+.home .catalog .card .tile{height:94px;background:#ffffff7a}
+.home .catalog .card .selected{background:#fffc}
+.home .catalog .pager{height:33px}
+.home .catalog .pager:empty{height:7px}
+.home .catalog .btm{margin-top:4px}
+.home .catalog .btm button{min-height:51px}
+.home .catalog .btm:after{bottom:4px;color:#4a4a56}
+.home .catalog .btm [data-a=cancelShot]{display:none}
+.home .catalog .btm .second{background:#ffffff9c}
+
 @supports not (aspect-ratio:1/1){.detail .workspace{height:494px}.edit .workspace{height:495px}.edit.paint .workspace{height:458px}.preview .workspace{height:500px}}
 .bar,.panel,.stage,.panel.catalog,.tools button,.card .tile,.grid .card,.mini .tile{backdrop-filter:none;-webkit-backdrop-filter:none}
 dialog:not([open]){display:none}
@@ -358,7 +390,7 @@ function editPanel() {
   return back() + head("编辑样式", B("clearEdit", ic("reset") + "重置")) + tabs(["颜色编辑", "局部涂抹"], mode, "mode") + (mode ? '<div class="row" style="margin:20px 0"><p>涂抹要修改的位置</p><div class="inline">' + B("undo", "撤销") + B("erase", "清空选区") + "</div></div>" + opt("操作", ["擦除", "局部生成"], draft.op, "op") + opt("效果", draft.op === "擦除" ? ["补齐面料", "去除图案"] : ["添加刺绣", "添加口袋"], draft.effect, "effect") : opt("颜色", [.../* @__PURE__ */ new Set([base.color, "雾蓝", "藏青", "米白"])], draft.color, "color")) + foot("", primary("modify", "预览修改", mode ? !strokes.length : draft.color === base.color));
 }
 function rail() {
-  return '<div class="rail">' + B("favorites", ic("pic") + "收藏夹") + B("history", ic("history") + "记录") + '</div><div class="rail">' + B("rotate", ic("reset") + "旋转") + B("more", ic("spark") + "创作") + B("like:" + idx, ic("heart") + (likes.has(idx) ? "已收藏" : "收藏"), likes.has(idx) ? "on" : "", idx < 0) + "</div>";
+  return B("closet", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 6.8a2.4 2.4 0 1 1 3.6 2.1C12.4 9.4 12 10 12 11l9.2 5.7a1.2 1.2 0 0 1-.6 2.2H3.4a1.2 1.2 0 0 1-.6-2.2L12 11"/></svg>衣柜', "launcher", false, "打开衣柜") + B("cancelShot", "取消倒计时", "cancelFloat");
 }
 function filterMenu() {
   modal("筛选款式", filters.map((v, k) => '<h3 style="margin-top:17px">' + v + '</h3><div class="checks">' + ["", ...new Set(attrs.map((x) => x[k]))].map((t) => B("set" + k + ":" + t, t || "全部", "choice " + (filtersOn[k] === t ? "sel" : ""))).join("") + "</div>").join("") + foot(sec("clearFilters", "重置"), primary("close", "查看款式")));
@@ -367,15 +399,23 @@ function more() {
   let choices = genCat === 1 ? [0, 2, 3] : genCat === 2 ? [8, 9] : [6, 7];
   return back() + head("更多款式", B("clearGen", "重置")) + '<p class="intro">生成款式将存入共享衣橱。</p>' + opt("品类", cats, cats[genCat], "gcat") + opt("款式", choices.map((i) => ["盘扣衫", "", "缎面衫", "斜襟衫", "", "", "裙装", "裤装", "半身裙", "直筒裤"][i]), ["盘扣衫", "", "缎面衫", "斜襟衫", "", "", "裙装", "裤装", "半身裙", "直筒裤"][genId], "gstyle") + opt("颜色", [.../* @__PURE__ */ new Set([colors[genId], "雾蓝", "藏青", "米白"])], genColor, "gcolor") + opt(genCat === 2 ? "长度" : "袖长", genCat === 2 ? ["长款", "中长款", "短款"] : ["长袖", "七分袖", "短袖"], genLen, "glen") + foot("", primary("generate", "生成款式")) + B("file:cloth", ic("pic") + "<div>上传服装图<small>选择一张清晰的单件服装正面图</small></div>" + ic("next"), "upload");
 }
+function toggleCloset(open) {
+  app.classList.toggle("opened", open);
+  const b = $("[data-a=closet].launcher");
+  if (b) b.setAttribute("aria-expanded", String(open));
+}
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !dlg.open && !clockId) toggleCloset(false);
+});
 function render() {
   var _a2;
+  app.classList.toggle("home", page === "list");
+  if (page !== "list") toggleCloset(false);
   let body = "", model = true, src, tag = "模特预览", add = "", v = current(), custom = false;
   if (page === "list") {
-    body = catalog();
+    body = '<div class="closetTop">' + B("like:" + idx, ic("heart"), likes.has(idx) ? "liked" : "", idx < 0, "收藏款式") + B("closet", ic("down"), "", false, "收起衣柜") + "</div>" + catalog();
     if ($(".list .live")) {
       $(".catalog").innerHTML = body;
-      document.querySelectorAll(".rail").forEach((el) => el.remove());
-      $(".list .stage").insertAdjacentHTML("beforeend", rail());
       styleCloth();
       syncCamera();
       return;
@@ -400,7 +440,13 @@ function render() {
   if (page === "person") return mirror();
   if (page === "result") return resultView();
   app.innerHTML = '<div class="bar"><button class="brand" data-a="list"><b>试衣橱窗</b><span>StyleSpark</span></button><div class="tools">' + B("full", ic("full"), "", false, "全屏切换") + B("menu", ic("menu"), "", false, "菜单") + '</div></div><main class="' + page + (page === "edit" && mode ? " paint" : "") + '"><div class="stage ' + (model ? "model" : "") + '">' + (model ? page === "list" ? liveBox() + rail() : '<img class="hero" src="' + src + '" alt="模特预览">' : '<div class="workspace"><img class="cloth ' + (custom ? "custom" : "") + '" src="' + src + '" alt="' + v.name + '">' + (page === "edit" && mode ? '<canvas width="700" height="700"></canvas>' : "") + "</div>") + (page === "list" ? "" : '<div class="tag">' + tag + "</div>" + B("zoom", ic("full"), "round", false, "放大图片")) + add + '</div><div class="panel ' + (page === "list" ? "catalog" : "") + '">' + body + "</div></main>";
-  if (page === "list") camera();
+  if (page === "list") {
+    camera();
+    toggleCloset(false);
+    $(".list .live").onclick = (e) => {
+      if (!e.target.closest("button")) toggleCloset(false);
+    };
+  }
   styleCloth();
   if ($(".workspace canvas")) drawSetup();
 }
@@ -450,10 +496,10 @@ function showCollection(fav) {
   let arr = fav ? [...likes].map(clean) : historyList.map((x) => x.chosen);
   modal(fav ? "我的收藏" : "试穿记录", arr.length ? '<div class="history">' + arr.map((v, i) => B((fav ? "favorite:" : "record:") + (fav ? v.id : i), '<img src="' + (fav ? v.img : historyList[i].result) + '">' + v.name)).join("") + "</div>" : "<p>" + (fav ? "点选款页的爱心，即可把衣服放到这里。" : "完成试穿后，可以在这里回看效果。") + "</p>");
 }
-let clockId, token = 0, ready = false, turn = 90;
+let clockId, token = 0, ready = false, turn = 270;
 try {
-  turn = Number((_a = localStorage.getItem("tryon.rotation")) != null ? _a : 90);
-  if (![0, 90, 180, 270].includes(turn)) turn = 90;
+  turn = Number((_a = localStorage.getItem("tryon.rotation.v2")) != null ? _a : 270);
+  if (![0, 90, 180, 270].includes(turn)) turn = 270;
 } catch (e) {
 }
 function liveBox() {
@@ -462,7 +508,7 @@ function liveBox() {
 function orient() {
   const v = $(".live video");
   if (!v) return;
-  const swapped = turn % 180 !== 0, width = page === "list" ? 304 : 486, height = width * 16 / 9;
+  const swapped = turn % 180 !== 0, width = page === "list" ? 540 : 486, height = width * 16 / 9;
   v.style.width = (swapped ? height : width) + "px";
   v.style.height = (swapped ? width : height) + "px";
   v.style.transform = "translate(-50%,-50%) scaleX(-1) rotate(" + turn + "deg)";
@@ -561,7 +607,10 @@ function countdown() {
     g.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2);
     person = c.toDataURL("image/jpeg", 0.94);
     if (page === "person") go(from);
-    else cancelShot();
+    else {
+      cancelShot();
+      toggleCloset(false);
+    }
     finish();
     person = "";
   }, 1e3);
@@ -602,6 +651,7 @@ $("input").onchange = (e) => {
   img.src = u;
 };
 function resetSession() {
+  toggleCloset(false);
   stop();
   person = "";
   likes.clear();
@@ -685,7 +735,7 @@ document.addEventListener("click", (e) => {
       modified = null;
       return a === "quickTry" ? tryOn() : editing();
     case "menu":
-      return modal("菜单", B("favorites", "我的收藏", "choice") + B("history", "试穿记录", "choice") + B("more", "更多款式", "choice") + B("help", "体验说明", "choice") + B("end", "结束体验", "choice"));
+      return modal("菜单", (page === "list" ? B("rotate", ic("reset") + "旋转画面", "choice") : "") + B("favorites", "我的收藏", "choice") + B("history", "试穿记录", "choice") + B("more", "更多款式", "choice") + B("help", "体验说明", "choice") + B("end", "结束体验", "choice"));
     case "filters":
       return filterMenu();
     case "clearFilters":
@@ -784,10 +834,14 @@ document.addEventListener("click", (e) => {
       return camera();
     case "cancelShot":
       return cancelShot();
+    case "closet":
+      toggleCloset(!app.classList.contains("opened"));
+      return;
     case "rotate":
+      close();
       turn = (turn + 90) % 360;
       try {
-        localStorage.setItem("tryon.rotation", turn);
+        localStorage.setItem("tryon.rotation.v2", turn);
       } catch (e2) {
       }
       orient();

@@ -112,6 +112,14 @@ main.list{gap:0}.list .stage.model{display:grid;width:100%;height:541px;aspect-r
 .home .catalog .btm [data-a=cancelShot]{display:none}
 .home .catalog .btm .second{background:#ffffff9c}
 
+.home .catalog .rackHead{gap:10px}
+.home .catalog .rackHead .tabs{gap:2px;flex:0 0 auto}
+.home .catalog .rackHead .tabs button{font-size:16px;padding:7px 12px;min-height:38px;white-space:nowrap}
+.home .catalog .rackHead .tabs:first-child{background:#ffffff80;padding:3px;border-radius:30px}
+.home .catalog .rackHead .tabs:first-child .sel{background:white;color:#252531;box-shadow:0 1px 5px #0002}
+.home .catalog .rackHead>button{padding:7px 5px;white-space:nowrap}
+.home .card img[src*="tryon-assets/m"]{filter:none!important;mix-blend-mode:multiply;object-fit:contain}
+
 @supports not (aspect-ratio:1/1){.detail .workspace{height:494px}.edit .workspace{height:495px}.edit.paint .workspace{height:458px}.preview .workspace{height:500px}}
 .bar,.panel,.stage,.panel.catalog,.tools button,.card .tile,.grid .card,.mini .tile{backdrop-filter:none;-webkit-backdrop-filter:none}
 dialog:not([open]){display:none}
@@ -133,13 +141,22 @@ const A = { "p0": "tryon-assets/p0.jpg", "g0": "tryon-assets/g0.jpg", "p1": "try
 const $ = (s) => document.querySelector(s), dlg = $("dialog"), app = $("#app");
 const paths = { filter: "M3 7h8m4 0h6M3 17h3m4 0h11M11 4h4v6h-4zM6 14h4v6H6z", menu: "M3 6h18M3 12h18M3 18h18", save: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5", back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", arrow: "M3 12h18m-7-7 7 7-7 7", down: "M6 9l6 6 6-6", heart: "M12 21S2 15 2 8.5C2 3 9 1 12 6c3-5 10-3 10 2.5C22 15 12 21 12 21Z", history: "M3 11a9 9 0 1 1 2 7M3 4v7h6m3-4v6l3 2", full: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6", check: "M5 12l4 4L19 6", close: "M5 5l14 14M19 5 5 19", plus: "M12 4v16M4 12h16", edit: "M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4", pic: "M3 4h18v16H3zM3 17l6-6 6 6 3-3 3 3M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0", cam: "M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0", spark: "M10 3Q10 12 1 13Q10 13 10 22Q10 13 19 13Q10 12 10 3ZM19 1V8M15.5 4.5h7", reset: "M4 10a8 8 0 1 1 1 7M4 4v6h6", help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9c0-4 7-4 6 0 0 2-3 2-3 5m0 3h.01" };
 const ic = (k) => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[k] + '"/></svg>', B = (a, t, c = "", off = false, label = "") => '<button type="button" data-a="' + a + '" class="' + c + '" ' + (off ? "disabled" : "") + (label ? ' aria-label="' + label + '" title="' + label + '"' : "") + ">" + t + "</button>";
-const cats = ["套装", "上装", "下装"], names = ["玉兰盘扣上衣", "藏青盘扣上衣", "缎面短衫", "斜襟衬衣", "水墨长衫", "竹影亚麻衫", "云白褶裙套装", "青黛长裤套装", "浅草半身裙", "胡桃直筒裤"], colors = ["雾蓝", "藏青", "米白", "藕粉", "墨黑", "苔绿", "月白", "青黛", "浅草", "胡桃"], hex = { "雾蓝": "#a7bdcf", "藏青": "#303c53", "米白": "#e9dcc8", "藕粉": "#d1a4a2", "墨黑": "#414245", "苔绿": "#798264", "月白": "#ede8db", "青黛": "#293243", "浅草": "#b9c1a8", "胡桃": "#715445" }, category = (i) => i < 6 ? 1 : i < 8 ? 0 : 2;
+let mens = false;
+const men = [[14, "针织 Polo 衫", "雾蓝", 1, "短袖", "简约", "休闲"], [39, "商务衬衫", "月白", 1, "长袖", "简约", "通勤"], [37, "单排扣西装", "炭灰", 1, "长袖", "简约", "通勤"], [28, "连帽卫衣", "浅灰", 1, "长袖", "运动", "休闲"], [10, "亚麻衬衫", "鼠尾草绿", 1, "长袖", "简约", "约会"], [13, "圆领 T 恤", "墨黑", 1, "短袖", "简约", "休闲"], [29, "立领运动夹克", "钴蓝", 1, "长袖", "运动", "休闲"], [8, "条纹针织衫", "海军蓝", 1, "长袖", "复古", "约会"], [5, "直筒牛仔裤", "靛蓝", 2, "长款", "复古", "休闲"], [38, "西装长裤", "炭灰", 2, "长款", "简约", "通勤"], [26, "百慕大短裤", "海军蓝", 2, "短款", "简约", "休闲"], [30, "束脚运动裤", "深灰", 2, "长款", "运动", "休闲"], [31, "跑步短裤", "墨黑", 2, "短款", "运动", "休闲"], [3, "直筒西裤", "墨黑", 2, "长款", "简约", "通勤"], [101, "商务西装套装", "藏青", 0, "长袖", "简约", "通勤"], [102, "休闲工装套装", "卡其", 0, "长袖", "复古", "休闲"]];
+const cats = ["套装", "上装", "下装"], names = ["玉兰盘扣上衣", "藏青盘扣上衣", "缎面短衫", "斜襟衬衣", "水墨长衫", "竹影亚麻衫", "云白褶裙套装", "青黛长裤套装", "浅草半身裙", "胡桃直筒裤"], colors = ["雾蓝", "藏青", "米白", "藕粉", "墨黑", "苔绿", "月白", "青黛", "浅草", "胡桃"], hex = { "雾蓝": "#a7bdcf", "藏青": "#303c53", "米白": "#e9dcc8", "藕粉": "#d1a4a2", "墨黑": "#414245", "苔绿": "#798264", "月白": "#ede8db", "青黛": "#293243", "浅草": "#b9c1a8", "胡桃": "#715445" }, category = (i) => i >= 10 ? men[i - 10][3] : i < 6 ? 1 : i < 8 ? 0 : 2;
 const filters = ["品牌", "风格", "场景"], attrs = names.map((n, i) => [i % 3 === 2 ? "素集" : "云裳", i < 2 || i === 5 || i === 6 ? "新中式" : i % 2 ? "简约" : "复古", i % 3 === 0 ? "通勤" : i % 3 === 1 ? "休闲" : "约会"]);
 let page = "list", cat = 1, filtersOn = ["", "", ""], idx = 0, num = 0, likes = /* @__PURE__ */ new Set(), historyList = [], orig, chosen, draft, base, modified, prior, source, mode = 0, strokes = [], portrait = "", person = "", compare = false, from = "detail", last = "list", genCat = 1, genId = 0, genColor = "雾蓝", genLen = "长袖", stream, delay, toastTimer, editFrom, previewNew, uploadType, wearId;
+Object.assign(hex, { "炭灰": "#565863", "浅灰": "#c7c9cd", "鼠尾草绿": "#acbfae", "钴蓝": "#1356b4", "海军蓝": "#1c2c4e", "靛蓝": "#416590", "深灰": "#61646a", "卡其": "#c2a886" });
+men.forEach(([, name, color, kind, len, style, scene], i) => {
+  names.push(name);
+  colors.push(color);
+  attrs.push(["男士系列", style, scene]);
+  A["g" + (10 + i)] = "tryon-assets/m" + i + ".png";
+});
 function clean(i) {
-  return { id: i, name: names[i], color: colors[i], length: i === 2 ? "短袖" : i === 3 ? "七分袖" : i >= 8 ? "长款" : "长袖", img: A["g" + i], model: i, kind: category(i), changes: [] };
+  return { id: i, name: names[i], color: colors[i], length: i >= 10 ? men[i - 10][4] : i === 2 ? "短袖" : i === 3 ? "七分袖" : i >= 8 ? "长款" : "长袖", img: A["g" + i], model: i, kind: category(i), changes: [] };
 }
-let visible = () => names.map((_, i) => i).filter((i) => category(i) === cat && filtersOn.every((s, k) => !s || attrs[i][k] === s));
+let visible = () => names.map((_, i) => i).filter((i) => i >= 10 === mens && category(i) === cat && filtersOn.every((s, k) => !s || attrs[i][k] === s));
 const foot = (x, y) => '<div class="btm">' + x + y + "</div>", primary = (a, t, o = false) => B(a, t + ic("arrow"), "primary", o), sec = (a, t) => B(a, t, "second"), head = (s, link = "") => '<div class="head"><h1>' + s + "</h1>" + link + "</div>", back = () => B("back", ic("back") + "返回", "back"), tabs = (vs, j, k) => '<div class="tabs">' + vs.map((v, i) => B(k + ":" + i, v, i === j ? "sel" : "")).join("") + "</div>", opt = (label, vs, v, k) => '<div class="opt">' + (label ? "<label>" + label + "</label>" : "") + vs.map((t, i) => B(k + ":" + t, (hex[t] ? '<i class="dot" style="background:' + hex[t] + '"></i>' : "") + t, t === v ? "sel" : "")).join("") + "</div>", mini = (v, extra = "") => '<div class="mini"><div class="tile"><img class="cloth" src="' + v.img + '"></div><div><h3>' + v.name + "</h3><small>" + [v.color].filter(Boolean).join("　·　") + "</small></div>" + extra + "</div>";
 function toast(t) {
   clearTimeout(toastTimer);
@@ -169,69 +186,8 @@ dlg.onclick = (e) => {
   }
 };
 let result = "", access = "", active, endpoint = "";
-function readServer() {
-  try {
-    return localStorage.getItem("tryon.server");
-  } catch (e) {
-    return "";
-  }
-}
-async function setup(value) {
-  try {
-    let raw = value.trim().split("#").pop().trim();
-    if (raw.startsWith("api=")) raw = new URLSearchParams(raw).get("api");
-    if (/^[a-zA-Z0-9_-]{22}$/.test(raw)) {
-      const bytes = (s) => Uint8Array.from(atob(s), (v) => v.charCodeAt(0));
-      const data = bytes("kiY3AIEt4NL7eWAjJGAsdSAjkh725Egmi3B++gPCaQlnfc8VjTDZcyL2PeLJWIvA5NwPbY9ZbXOj35Rn88S+rGrWOLrA+lM9pq5P4rwSgAg9OwAfg9Eqr8Hqo+/q0+LMm+Qyy02ybvJfEqmzLLmVLn/OwA==");
-      const key = await crypto.subtle.importKey("raw", bytes(raw.replace(/-/g, "+").replace(/_/g, "/") + "=="), "AES-GCM", false, ["decrypt"]);
-      raw = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, key, data.slice(12)));
-    }
-    const addr = raw.replace(/\/(mirror\/?)?$/, "");
-    if (!addr.startsWith("https://")) return false;
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(addr));
-    if (Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("") !== "f46ba3497711f7ae7c76d08246b73e31c7929b9a9dcfcc605f92a9425af694a0") return false;
-    endpoint = addr + "/mirror";
-    try {
-      localStorage.setItem("tryon.server", addr);
-    } catch (e) {
-    }
-    return true;
-  } catch (e) {
-    return false;
-  }
-}
-async function configure() {
-  return await setup(location.hash) || await setup(readServer() || "");
-}
-let configured = configure();
-window.addEventListener("hashchange", () => {
-  configured = configure();
-  configured.then((ok) => {
-    if (ok) {
-      if ($("#serverKey")) close();
-      toast("试衣服务已配置");
-    }
-  });
-});
-function connection() {
-  modal("连接试衣服务", '<p id="connectHint">' + (endpoint ? "已配置。更换设备时请使用完整测试链接。" : "请粘贴完整测试链接或输入连接码，连接后再拍照。") + '</p><input id="serverKey" type="password" autocomplete="off" placeholder="测试链接或连接码" style="width:100%;font:inherit;border:1px solid #cbcbd4;border-radius:14px;padding:15px;margin:18px 0;background:white">' + foot(sec("close", "返回"), primary("bind", "连接")));
-  $("#serverKey").onkeydown = (e) => {
-    if (e.key === "Enter") bindServer();
-  };
-}
-async function bindServer() {
-  const el = $("#serverKey"), key = el.value.trim();
-  if (!await setup(key)) {
-    if (el.isConnected) $("#connectHint").textContent = "连接码无效，请检查是否复制完整。";
-    return;
-  }
-  configured = Promise.resolve(true);
-  if (/^[a-zA-Z0-9_-]{22}$/.test(key.split("#").pop())) history.replaceState(null, "", location.pathname + location.search + "#" + key.split("#").pop());
-  if (el.isConnected) {
-    close();
-    toast("试衣服务已配置，可以拍照了");
-  }
-}
+endpoint = "https://u907855-0rqauniccts3jg5knctfdixqvdhwhaul-793522eb9bf9.weste.seetacloud.com:8443/mirror";
+if (location.hash) history.replaceState(null, "", location.pathname + location.search);
 function cancel() {
   active == null ? void 0 : active.abort();
   active = null;
@@ -271,10 +227,6 @@ async function run(title, path, data, done) {
     return r.json();
   }
   try {
-    if (!await configured) {
-      if (!signal.aborted) connection();
-      return;
-    }
     const payload = await data();
     if (payload.garment_image && payload.garment_image.startsWith("tryon-assets/")) {
       const res = await fetch(payload.garment_image, { signal });
@@ -408,12 +360,10 @@ function resetEdit() {
   strokes = [];
   mode = 0;
 }
-async function choosePhoto() {
-  if (!await configured) return connection();
+function choosePhoto() {
   go("person");
 }
-async function tryOn() {
-  if (!await configured) return connection();
+function tryOn() {
   from = page;
   if (page === "list") countdown();
   else choosePhoto();
@@ -427,7 +377,7 @@ function catalog() {
   num = Math.min(total - 1, num);
   let subset = list.slice(num * 4, num * 4 + 4);
   if (!subset.includes(idx)) idx = (_a2 = subset[0]) != null ? _a2 : -1;
-  return '<div class="lookName">' + (idx < 0 ? "暂无匹配款式" : names[idx] + "<small>" + colors[idx] + "</small>") + '</div><div class="rackHead">' + tabs(cats, cat, "cat") + B("filters", ic("filter") + "筛选" + (filtersOn.some(Boolean) ? " · " + filtersOn.filter(Boolean).length : "")) + '</div><div class="grid">' + (subset.map((i) => '<div class="card">' + B("pick:" + i, '<img class="cloth" style="' + (i > 1 && i < 6 ? "filter:contrast(1.16) brightness(1.13)" : "") + '" src="' + A["g" + i] + '">' + (idx === i ? '<span class="check">' + ic("check") + "</span>" : ""), "tile " + (idx === i ? "selected" : ""), false, names[i]) + "</div>").join("") || '<div class="empty"><p>没有匹配款式</p>' + B("reset", "清空筛选", "text") + "</div>") + '</div><div class="row pager">' + (total > 1 ? B("prev", ic("back"), "", num === 0, "上一页") + "<small>" + (num + 1) + " / " + total + "</small>" + B("next", ic("next"), "", num + 1 >= total, "下一页") : "") + "</div>" + foot(B("quickEdit", ic("edit") + "编辑样式", "second", idx < 0), primary("quickTry", ic("cam") + "拍照试穿", idx < 0) + sec("cancelShot", "取消倒计时"));
+  return '<div class="lookName">' + (idx < 0 ? "暂无匹配款式" : names[idx] + "<small>" + colors[idx] + "</small>") + '</div><div class="rackHead">' + tabs(["女装", "男装"], mens ? 1 : 0, "gender") + tabs(cats, cat, "cat") + B("filters", ic("filter") + "筛选" + (filtersOn.some(Boolean) ? " · " + filtersOn.filter(Boolean).length : "")) + '</div><div class="grid">' + (subset.map((i) => '<div class="card">' + B("pick:" + i, '<img class="cloth" style="' + (i > 1 && i < 6 ? "filter:contrast(1.16) brightness(1.13)" : "") + '" src="' + A["g" + i] + '">' + (idx === i ? '<span class="check">' + ic("check") + "</span>" : ""), "tile " + (idx === i ? "selected" : ""), false, names[i]) + "</div>").join("") || '<div class="empty"><p>没有匹配款式</p>' + B("reset", "清空筛选", "text") + "</div>") + '</div><div class="row pager">' + (total > 1 ? B("prev", ic("back"), "", num === 0, "上一页") + "<small>" + (num + 1) + " / " + total + "</small>" + B("next", ic("next"), "", num + 1 >= total, "下一页") : "") + "</div>" + foot(B("quickEdit", ic("edit") + "编辑样式", "second", idx < 0), primary("quickTry", ic("cam") + "拍照试穿", idx < 0) + sec("cancelShot", "取消倒计时"));
 }
 function details() {
   return back() + head(chosen.name, B("list", "换款 " + ic("next"))) + '<p class="intro">' + cats[chosen.kind] + "　 /　 " + chosen.color + "</p>" + foot(sec("edit", ic("edit") + "编辑样式"), primary("try", "直接试穿"));
@@ -439,7 +389,7 @@ function rail() {
   return B("closet", '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 6.8a2.4 2.4 0 1 1 3.6 2.1C12.4 9.4 12 10 12 11l9.2 5.7a1.2 1.2 0 0 1-.6 2.2H3.4a1.2 1.2 0 0 1-.6-2.2L12 11"/></svg>衣柜', "launcher", false, "打开衣柜") + B("cancelShot", "取消倒计时", "cancelFloat");
 }
 function filterMenu() {
-  modal("筛选款式", filters.map((v, k) => '<h3 style="margin-top:17px">' + v + '</h3><div class="checks">' + ["", ...new Set(attrs.map((x) => x[k]))].map((t) => B("set" + k + ":" + t, t || "全部", "choice " + (filtersOn[k] === t ? "sel" : ""))).join("") + "</div>").join("") + foot(sec("clearFilters", "重置"), primary("close", "查看款式")));
+  modal("筛选款式", filters.map((v, k) => '<h3 style="margin-top:17px">' + v + '</h3><div class="checks">' + ["", ...new Set(attrs.filter((x, i) => i >= 10 === mens).map((x) => x[k]))].map((t) => B("set" + k + ":" + t, t || "全部", "choice " + (filtersOn[k] === t ? "sel" : ""))).join("") + "</div>").join("") + foot(sec("clearFilters", "重置"), primary("close", "查看款式")));
 }
 function more() {
   let choices = genCat === 1 ? [0, 2, 3] : genCat === 2 ? [8, 9] : [6, 7];
@@ -476,12 +426,12 @@ function render() {
     model = false;
     src = v.img;
     tag = page === "edit" && mode ? "涂抹选区" : v === orig ? "原款" : "修改款";
-    custom = source !== "store" || v !== orig;
+    custom = source !== "store" || v !== orig || v.id >= 10;
     if (page === "detail") body = details();
     if (page === "edit") body = editPanel();
     if (page === "preview") body = back() + head("修改预览", B("list", "换款")) + mini(v) + opt("", ["原款", "修改款"], previewNew ? "修改款" : "原款", "version") + '<p class="intro">' + (previewNew ? modified.changes.join(" · ") : "初始服装，未应用修改") + "</p>" + foot(sec("again", "继续编辑"), primary("use", "用此款试穿")) + '<p class="note">修改结果由 AI 生成。</p>';
   }
-  if (page === "list") app.style.removeProperty("--scene");
+  if (page === "list" || (v == null ? void 0 : v.id) >= 10) app.style.removeProperty("--scene");
   else app.style.setProperty("--scene", 'url("' + A["p" + (page === "list" ? Math.max(0, idx) : page === "more" ? genId : page === "person" ? 10 : (_a2 = v == null ? void 0 : v.model) != null ? _a2 : 0)] + '")');
   if (page === "person") return mirror();
   if (page === "result") return resultView();
@@ -697,6 +647,7 @@ $("input").onchange = (e) => {
   img.src = u;
 };
 function resetSession() {
+  mens = false;
   toggleCloset(false);
   stop();
   person = "";
@@ -756,6 +707,12 @@ document.addEventListener("click", (e) => {
       return go(a);
     case "back":
       return goBack();
+    case "gender":
+      mens = !!i;
+      idx = -1;
+      num = 0;
+      filtersOn = ["", "", ""];
+      break;
     case "cat":
       cat = i;
       num = 0;
@@ -780,12 +737,8 @@ document.addEventListener("click", (e) => {
       source = "store";
       modified = null;
       return a === "quickTry" ? tryOn() : editing();
-    case "connect":
-      return connection();
-    case "bind":
-      return bindServer();
     case "menu":
-      return modal("菜单", B("connect", endpoint ? "试衣服务 · 已配置" : "连接试衣服务", "choice") + (page === "list" ? B("rotate", ic("reset") + "旋转画面", "choice") : "") + B("favorites", "我的收藏", "choice") + B("history", "试穿记录", "choice") + B("more", "更多款式", "choice") + B("help", "体验说明", "choice") + B("end", "结束体验", "choice"));
+      return modal("菜单", (page === "list" ? B("rotate", ic("reset") + "旋转画面", "choice") : "") + B("favorites", "我的收藏", "choice") + B("history", "试穿记录", "choice") + B("more", "更多款式", "choice") + B("help", "体验说明", "choice") + B("end", "结束体验", "choice"));
     case "filters":
       return filterMenu();
     case "clearFilters":
@@ -816,6 +769,7 @@ document.addEventListener("click", (e) => {
       return showCollection(a === "favorites");
     case "favorite":
       close();
+      mens = i >= 10;
       cat = category(i);
       filtersOn = ["", "", ""];
       idx = i;
@@ -831,6 +785,7 @@ document.addEventListener("click", (e) => {
       portrait = r.portrait;
       compare = false;
       idx = orig.id;
+      mens = idx >= 10;
       cat = orig.kind;
       filtersOn = ["", "", ""];
       num = Math.floor(visible().indexOf(idx) / 4);
@@ -948,9 +903,6 @@ document.addEventListener("click", (e) => {
       return modal("体验说明", "<p>选择服装后直接试穿，或先编辑颜色、涂抹局部。创作支持选择词条生成新款及上传服装图。</p><p>公开测试服务会保存提交的照片、服装和生成结果，其他访客可能看到。请只使用可共享的素材。结束体验会清空本页记录。</p>" + foot("", primary("close", "知道了")));
   }
   render();
-});
-configured.then((ok) => {
-  if (!ok && page === "list") toast("试衣服务未连接，请在菜单中连接");
 });
 window.addEventListener("pagehide", () => {
   haltCamera();

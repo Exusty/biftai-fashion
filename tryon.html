@@ -66,6 +66,20 @@ main.list{gap:0}.list .stage.model{display:grid;width:100%;height:541px;aspect-r
 .detail .stage{height:639px}.detail .workspace{width:494px}.detail .panel,.edit .panel,.preview .panel{padding:0 5px}.detail .intro{margin:12px 0 20px}.edit .stage{height:507px}.edit .workspace{width:495px}.edit .panel .head{margin-bottom:10px}.edit .tabs{border-bottom:1px solid var(--line);padding-bottom:13px}.edit .opt{margin:18px 0}.edit .opt button{height:58px}.edit .opt button.sel{background:#fff}.edit .opt button{flex-direction:column;gap:4px;font-size:15px}.edit .opt label{display:none}.edit .btm{margin-top:24px}.edit.paint .stage{height:462px}.edit.paint .workspace{width:458px}.edit.paint .opt button{flex-direction:row;height:49px;font-size:16px}.edit.paint .opt label{display:block}.edit.paint .opt{margin:10px 0}.edit.paint .btm{margin-top:14px}.preview .stage{height:526px}.preview .workspace{width:500px}.preview .opt{margin:20px 0}.preview .mini{display:none}.preview .note{margin-top:15px}.preview .intro{margin:15px 0}.panel .back{margin:0 0 10px}.mirror{background:#f9f9fb}.dock,.resultView .dock{box-shadow:none;background:transparent;padding:10px 6px;backdrop-filter:none}.mirror .feed{background:#efeff4}.mirror .feed img,.mirror .feed video,.mirror:not(.resultView) .feed img{border-radius:0}.resultView .feed img[alt="试穿效果"]{mask-image:none}.corner .saveButton{background:#30303aeb}.resultView .pill{box-shadow:none;background:#ffffffc9}.resultView .pill button.sel{background:#30303a}dialog:not(.light){background:#f9f9fbf2;box-shadow:0 18px 64px #1c1b351f;border-radius:20px}.checks{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 18px}.checks .choice{width:auto;flex:auto;padding:6px 12px;min-height:43px;margin:0}.checks .sel{background:#30303a;color:#fff}
 .opt button.sel,.choice.sel{border-radius:14px}.edit:not(.paint) .opt button{height:76px;gap:5px}.edit .dot{flex:none;border-radius:50%}.edit:not(.paint) .btm{margin-top:32px}.card .tile:hover{background:#e7e7ef}.list .stage.model .hero{animation:none}.filter-count{font-size:14px}
 
+.live{position:relative;display:grid;place-items:center;overflow:hidden;background:#eaeaf0;border-radius:10px;grid-column:2;grid-row:1;width:304px;height:540.444px}
+.live video{display:block;position:absolute;left:50%;top:50%;object-fit:cover;max-width:none;max-height:none;transform-origin:center}
+.shootingPage .live{grid-column:1;width:486px;height:864px;border-radius:0}
+.shootingPage .live video,.list .live video{inset:auto;left:50%;top:50%;clip-path:none;border-radius:0}
+.camStatus,.tick{position:relative;z-index:1;grid-column:1;grid-row:1;text-align:center}
+.camStatus button{margin-top:14px;padding:0 28px}
+.tick{font-size:102px;font-weight:500;color:white;text-shadow:0 3px 18px #0008;pointer-events:none}
+.catalog [data-a=cancelShot],.shooting .catalog [data-a=quickTry]{display:none}
+.shooting .catalog [data-a=cancelShot]{display:flex}
+.shooting .rail,.shooting .catalog .grid,.shooting .bar,.shooting .catalog [data-a=quickEdit]{opacity:.45}
+.catalog .btm:after{content:"3 秒后自动拍摄 · 照片与结果将保存在共享测试服务";position:absolute;bottom:3px;left:0;width:100%;text-align:center;font-size:12px;color:#686876;pointer-events:none}
+.catalog .btm{position:static}
+.resultView .feed img[alt]{object-fit:contain}
+
 @supports not (aspect-ratio:1/1){.detail .workspace{height:494px}.edit .workspace{height:495px}.edit.paint .workspace{height:458px}.preview .workspace{height:500px}}
 .bar,.panel,.stage,.panel.catalog,.tools button,.card .tile,.grid .card,.mini .tile{backdrop-filter:none;-webkit-backdrop-filter:none}
 dialog:not([open]){display:none}
@@ -82,7 +96,8 @@ fitPortrait();window.addEventListener('resize',fitPortrait);window.addEventListe
 function bootError(){var el=document.getElementById('hint');if(el)el.innerHTML='页面未能启动，请在新版 Chrome 或 Edge 中打开。<br><a href="javascript:location.reload()">重新加载</a>'}
 window.addEventListener('error',bootError);setTimeout(bootError,15000)
 </script><dialog></dialog><input type=file accept="image/*" hidden><div role=status id="toast"></div>
-<script>const A = { "p0": "tryon-assets/p0.jpg", "g0": "tryon-assets/g0.jpg", "p1": "tryon-assets/p1.jpg", "g1": "tryon-assets/g1.jpg", "g2": "tryon-assets/g2.jpg", "p2": "tryon-assets/p2.jpg", "p10": "tryon-assets/p10.jpg", "p6": "tryon-assets/p6.jpg", "g6": "tryon-assets/g6.jpg", "g3": "tryon-assets/g3.jpg", "p3": "tryon-assets/p3.jpg", "p11": "tryon-assets/p11.jpg", "p7": "tryon-assets/p7.jpg", "g7": "tryon-assets/g7.jpg", "g4": "tryon-assets/g4.jpg", "p4": "tryon-assets/p4.jpg", "p12": "tryon-assets/p12.jpg", "p8": "tryon-assets/p8.jpg", "g8": "tryon-assets/g8.jpg", "g5": "tryon-assets/g5.jpg", "p5": "tryon-assets/p5.jpg", "p13": "tryon-assets/p13.jpg", "p9": "tryon-assets/p9.jpg", "g9": "tryon-assets/g9.jpg" };
+<script>var _a;
+const A = { "p0": "tryon-assets/p0.jpg", "g0": "tryon-assets/g0.jpg", "p1": "tryon-assets/p1.jpg", "g1": "tryon-assets/g1.jpg", "g2": "tryon-assets/g2.jpg", "p2": "tryon-assets/p2.jpg", "p10": "tryon-assets/p10.jpg", "p6": "tryon-assets/p6.jpg", "g6": "tryon-assets/g6.jpg", "g3": "tryon-assets/g3.jpg", "p3": "tryon-assets/p3.jpg", "p11": "tryon-assets/p11.jpg", "p7": "tryon-assets/p7.jpg", "g7": "tryon-assets/g7.jpg", "g4": "tryon-assets/g4.jpg", "p4": "tryon-assets/p4.jpg", "p12": "tryon-assets/p12.jpg", "p8": "tryon-assets/p8.jpg", "g8": "tryon-assets/g8.jpg", "g5": "tryon-assets/g5.jpg", "p5": "tryon-assets/p5.jpg", "p13": "tryon-assets/p13.jpg", "p9": "tryon-assets/p9.jpg", "g9": "tryon-assets/g9.jpg" };
 const $ = (s) => document.querySelector(s), dlg = $("dialog"), app = $("#app");
 const paths = { filter: "M3 7h8m4 0h6M3 17h3m4 0h11M11 4h4v6h-4zM6 14h4v6H6z", menu: "M3 6h18M3 12h18M3 18h18", save: "M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5", back: "M15 5l-7 7 7 7", next: "M9 5l7 7-7 7", arrow: "M3 12h18m-7-7 7 7-7 7", down: "M6 9l6 6 6-6", heart: "M12 21S2 15 2 8.5C2 3 9 1 12 6c3-5 10-3 10 2.5C22 15 12 21 12 21Z", history: "M3 11a9 9 0 1 1 2 7M3 4v7h6m3-4v6l3 2", full: "M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6", check: "M5 12l4 4L19 6", close: "M5 5l14 14M19 5 5 19", plus: "M12 4v16M4 12h16", edit: "M4 20l5-1L21 7l-4-4L5 15zM14 6l4 4", pic: "M3 4h18v16H3zM3 17l6-6 6 6 3-3 3 3M16 8a1 1 0 1 1-2 0 1 1 0 1 1 2 0", cam: "M3 7h5l2-3h4l2 3h5v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0", spark: "M10 3Q10 12 1 13Q10 13 10 22Q10 13 19 13Q10 12 10 3ZM19 1V8M15.5 4.5h7", reset: "M4 10a8 8 0 1 1 1 7M4 4v6h6", help: "M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9c0-4 7-4 6 0 0 2-3 2-3 5m0 3h.01" };
 const ic = (k) => '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="' + paths[k] + '"/></svg>', B = (a, t, c = "", off = false, label = "") => '<button type="button" data-a="' + a + '" class="' + c + '" ' + (off ? "disabled" : "") + (label ? ' aria-label="' + label + '" title="' + label + '"' : "") + ">" + t + "</button>";
@@ -102,8 +117,6 @@ function toast(t) {
 function stop() {
   cancel();
   clearTimeout(delay);
-  if (stream) stream.getTracks().forEach((t) => t.stop());
-  stream = null;
 }
 function close() {
   stop();
@@ -297,10 +310,7 @@ function changeStyle() {
   });
 }
 function go(s) {
-  if (page === "person" && s !== "person") {
-    haltCamera();
-    person = "";
-  }
+  if (page !== s && $(".live")) haltCamera();
   page = s;
   render();
   scrollTo(0, 0);
@@ -323,25 +333,23 @@ function resetEdit() {
   mode = 0;
 }
 function choosePhoto() {
-  haltCamera();
-  person = "";
   go("person");
 }
 function tryOn() {
   from = page;
-  if (!portrait) choosePhoto();
-  else finish();
+  if (page === "list") countdown();
+  else choosePhoto();
 }
 function current() {
   return page === "preview" ? previewNew ? modified : orig : page === "edit" ? base : chosen;
 }
 function catalog() {
-  var _a;
+  var _a2;
   let list = visible(), total = Math.max(1, Math.ceil(list.length / 4));
   num = Math.min(total - 1, num);
   let subset = list.slice(num * 4, num * 4 + 4);
-  if (!subset.includes(idx)) idx = (_a = subset[0]) != null ? _a : -1;
-  return '<div class="lookName">' + (idx < 0 ? "暂无匹配款式" : names[idx] + "<small>" + colors[idx] + "</small>") + '</div><div class="rackHead">' + tabs(cats, cat, "cat") + B("filters", ic("filter") + "筛选" + (filtersOn.some(Boolean) ? " · " + filtersOn.filter(Boolean).length : "")) + '</div><div class="grid">' + (subset.map((i) => '<div class="card">' + B("pick:" + i, '<img class="cloth" style="' + (i > 1 && i < 6 ? "filter:contrast(1.16) brightness(1.13)" : "") + '" src="' + A["g" + i] + '">' + (idx === i ? '<span class="check">' + ic("check") + "</span>" : ""), "tile " + (idx === i ? "selected" : ""), false, names[i]) + "</div>").join("") || '<div class="empty"><p>没有匹配款式</p>' + B("reset", "清空筛选", "text") + "</div>") + '</div><div class="row pager">' + (total > 1 ? B("prev", ic("back"), "", num === 0, "上一页") + "<small>" + (num + 1) + " / " + total + "</small>" + B("next", ic("next"), "", num + 1 >= total, "下一页") : "") + "</div>" + foot(B("quickEdit", ic("edit") + "编辑样式", "second", idx < 0), primary("quickTry", "直接试穿", idx < 0));
+  if (!subset.includes(idx)) idx = (_a2 = subset[0]) != null ? _a2 : -1;
+  return '<div class="lookName">' + (idx < 0 ? "暂无匹配款式" : names[idx] + "<small>" + colors[idx] + "</small>") + '</div><div class="rackHead">' + tabs(cats, cat, "cat") + B("filters", ic("filter") + "筛选" + (filtersOn.some(Boolean) ? " · " + filtersOn.filter(Boolean).length : "")) + '</div><div class="grid">' + (subset.map((i) => '<div class="card">' + B("pick:" + i, '<img class="cloth" style="' + (i > 1 && i < 6 ? "filter:contrast(1.16) brightness(1.13)" : "") + '" src="' + A["g" + i] + '">' + (idx === i ? '<span class="check">' + ic("check") + "</span>" : ""), "tile " + (idx === i ? "selected" : ""), false, names[i]) + "</div>").join("") || '<div class="empty"><p>没有匹配款式</p>' + B("reset", "清空筛选", "text") + "</div>") + '</div><div class="row pager">' + (total > 1 ? B("prev", ic("back"), "", num === 0, "上一页") + "<small>" + (num + 1) + " / " + total + "</small>" + B("next", ic("next"), "", num + 1 >= total, "下一页") : "") + "</div>" + foot(B("quickEdit", ic("edit") + "编辑样式", "second", idx < 0), primary("quickTry", ic("cam") + "拍照试穿", idx < 0) + sec("cancelShot", "取消倒计时"));
 }
 function details() {
   return back() + head(chosen.name, B("list", "换款 " + ic("next"))) + '<p class="intro">' + cats[chosen.kind] + "　 /　 " + chosen.color + "</p>" + foot(sec("edit", ic("edit") + "编辑样式"), primary("try", "直接试穿"));
@@ -350,7 +358,7 @@ function editPanel() {
   return back() + head("编辑样式", B("clearEdit", ic("reset") + "重置")) + tabs(["颜色编辑", "局部涂抹"], mode, "mode") + (mode ? '<div class="row" style="margin:20px 0"><p>涂抹要修改的位置</p><div class="inline">' + B("undo", "撤销") + B("erase", "清空选区") + "</div></div>" + opt("操作", ["擦除", "局部生成"], draft.op, "op") + opt("效果", draft.op === "擦除" ? ["补齐面料", "去除图案"] : ["添加刺绣", "添加口袋"], draft.effect, "effect") : opt("颜色", [.../* @__PURE__ */ new Set([base.color, "雾蓝", "藏青", "米白"])], draft.color, "color")) + foot("", primary("modify", "预览修改", mode ? !strokes.length : draft.color === base.color));
 }
 function rail() {
-  return '<div class="rail">' + B("favorites", ic("pic") + "收藏夹") + B("history", ic("history") + "记录") + '</div><div class="rail">' + B("more", ic("spark") + "创作") + B("like:" + idx, ic("heart") + (likes.has(idx) ? "已收藏" : "收藏"), likes.has(idx) ? "on" : "", idx < 0) + "</div>";
+  return '<div class="rail">' + B("favorites", ic("pic") + "收藏夹") + B("history", ic("history") + "记录") + '</div><div class="rail">' + B("rotate", ic("reset") + "旋转") + B("more", ic("spark") + "创作") + B("like:" + idx, ic("heart") + (likes.has(idx) ? "已收藏" : "收藏"), likes.has(idx) ? "on" : "", idx < 0) + "</div>";
 }
 function filterMenu() {
   modal("筛选款式", filters.map((v, k) => '<h3 style="margin-top:17px">' + v + '</h3><div class="checks">' + ["", ...new Set(attrs.map((x) => x[k]))].map((t) => B("set" + k + ":" + t, t || "全部", "choice " + (filtersOn[k] === t ? "sel" : ""))).join("") + "</div>").join("") + foot(sec("clearFilters", "重置"), primary("close", "查看款式")));
@@ -360,12 +368,18 @@ function more() {
   return back() + head("更多款式", B("clearGen", "重置")) + '<p class="intro">生成款式将存入共享衣橱。</p>' + opt("品类", cats, cats[genCat], "gcat") + opt("款式", choices.map((i) => ["盘扣衫", "", "缎面衫", "斜襟衫", "", "", "裙装", "裤装", "半身裙", "直筒裤"][i]), ["盘扣衫", "", "缎面衫", "斜襟衫", "", "", "裙装", "裤装", "半身裙", "直筒裤"][genId], "gstyle") + opt("颜色", [.../* @__PURE__ */ new Set([colors[genId], "雾蓝", "藏青", "米白"])], genColor, "gcolor") + opt(genCat === 2 ? "长度" : "袖长", genCat === 2 ? ["长款", "中长款", "短款"] : ["长袖", "七分袖", "短袖"], genLen, "glen") + foot("", primary("generate", "生成款式")) + B("file:cloth", ic("pic") + "<div>上传服装图<small>选择一张清晰的单件服装正面图</small></div>" + ic("next"), "upload");
 }
 function render() {
-  var _a;
+  var _a2;
   let body = "", model = true, src, tag = "模特预览", add = "", v = current(), custom = false;
   if (page === "list") {
     body = catalog();
-    src = A["p" + Math.max(0, idx)];
-    if (idx < 0) src = A.p10;
+    if ($(".list .live")) {
+      $(".catalog").innerHTML = body;
+      document.querySelectorAll(".rail").forEach((el) => el.remove());
+      $(".list .stage").insertAdjacentHTML("beforeend", rail());
+      styleCloth();
+      syncCamera();
+      return;
+    }
   }
   if (page === "more") {
     body = more();
@@ -381,14 +395,19 @@ function render() {
     if (page === "edit") body = editPanel();
     if (page === "preview") body = back() + head("修改预览", B("list", "换款")) + mini(v) + opt("", ["原款", "修改款"], previewNew ? "修改款" : "原款", "version") + '<p class="intro">' + (previewNew ? modified.changes.join(" · ") : "初始服装，未应用修改") + "</p>" + foot(sec("again", "继续编辑"), primary("use", "用此款试穿")) + '<p class="note">修改结果由 AI 生成。</p>';
   }
-  app.style.setProperty("--scene", 'url("' + A["p" + (page === "list" ? Math.max(0, idx) : page === "more" ? genId : page === "person" ? 10 : (_a = v == null ? void 0 : v.model) != null ? _a : 0)] + '")');
+  if (page === "list") app.style.removeProperty("--scene");
+  else app.style.setProperty("--scene", 'url("' + A["p" + (page === "list" ? Math.max(0, idx) : page === "more" ? genId : page === "person" ? 10 : (_a2 = v == null ? void 0 : v.model) != null ? _a2 : 0)] + '")');
   if (page === "person") return mirror();
   if (page === "result") return resultView();
-  app.innerHTML = '<div class="bar"><button class="brand" data-a="list"><b>试衣橱窗</b><span>StyleSpark</span></button><div class="tools">' + B("full", ic("full"), "", false, "全屏切换") + B("menu", ic("menu"), "", false, "菜单") + '</div></div><main class="' + page + (page === "edit" && mode ? " paint" : "") + '"><div class="stage ' + (model ? "model" : "") + '">' + (model ? '<img class="hero" src="' + src + '" alt="模特预览">' + (page === "list" ? rail() : "") : '<div class="workspace"><img class="cloth ' + (custom ? "custom" : "") + '" src="' + src + '" alt="' + v.name + '">' + (page === "edit" && mode ? '<canvas width="700" height="700"></canvas>' : "") + "</div>") + (page === "list" ? "" : '<div class="tag">' + tag + "</div>" + B("zoom", ic("full"), "round", false, "放大图片")) + add + '</div><div class="panel ' + (page === "list" ? "catalog" : "") + '">' + body + "</div></main>";
+  app.innerHTML = '<div class="bar"><button class="brand" data-a="list"><b>试衣橱窗</b><span>StyleSpark</span></button><div class="tools">' + B("full", ic("full"), "", false, "全屏切换") + B("menu", ic("menu"), "", false, "菜单") + '</div></div><main class="' + page + (page === "edit" && mode ? " paint" : "") + '"><div class="stage ' + (model ? "model" : "") + '">' + (model ? page === "list" ? liveBox() + rail() : '<img class="hero" src="' + src + '" alt="模特预览">' : '<div class="workspace"><img class="cloth ' + (custom ? "custom" : "") + '" src="' + src + '" alt="' + v.name + '">' + (page === "edit" && mode ? '<canvas width="700" height="700"></canvas>' : "") + "</div>") + (page === "list" ? "" : '<div class="tag">' + tag + "</div>" + B("zoom", ic("full"), "round", false, "放大图片")) + add + '</div><div class="panel ' + (page === "list" ? "catalog" : "") + '">' + body + "</div></main>";
+  if (page === "list") camera();
+  styleCloth();
+  if ($(".workspace canvas")) drawSetup();
+}
+function styleCloth() {
   app.querySelectorAll(".cloth").forEach((el) => {
     if (el.getAttribute("src") === A.g2) el.style.setProperty("filter", "url(#silk) brightness(1.015)", "important");
   });
-  if ($("canvas")) drawSetup();
 }
 function drawSetup() {
   let c = $("canvas"), g = c.getContext("2d"), down = false;
@@ -431,81 +450,128 @@ function showCollection(fav) {
   let arr = fav ? [...likes].map(clean) : historyList.map((x) => x.chosen);
   modal(fav ? "我的收藏" : "试穿记录", arr.length ? '<div class="history">' + arr.map((v, i) => B((fav ? "favorite:" : "record:") + (fav ? v.id : i), '<img src="' + (fav ? v.img : historyList[i].result) + '">' + v.name)).join("") + "</div>" : "<p>" + (fav ? "点选款页的爱心，即可把衣服放到这里。" : "完成试穿后，可以在这里回看效果。") + "</p>");
 }
-let clockId, token = 0;
+let clockId, token = 0, ready = false, turn = 90;
+try {
+  turn = Number((_a = localStorage.getItem("tryon.rotation")) != null ? _a : 90);
+  if (![0, 90, 180, 270].includes(turn)) turn = 90;
+} catch (e) {
+}
+function liveBox() {
+  return '<section class="live"><video autoplay muted playsinline></video><span class="camStatus" role="status">正在打开摄像头…</span><span class="tick" aria-live="assertive"></span></section>';
+}
+function orient() {
+  const v = $(".live video");
+  if (!v) return;
+  const swapped = turn % 180 !== 0, width = page === "list" ? 304 : 486, height = width * 16 / 9;
+  v.style.width = (swapped ? height : width) + "px";
+  v.style.height = (swapped ? width : height) + "px";
+  v.style.transform = "translate(-50%,-50%) scaleX(-1) rotate(" + turn + "deg)";
+}
 function haltCamera() {
-  token++;
+  ++token;
+  ready = false;
   clearInterval(clockId);
-  stop();
+  clockId = null;
+  if (stream) stream.getTracks().forEach((t) => t.stop());
+  stream = null;
+  app.classList.remove("shooting");
 }
 function mirror() {
-  app.style.setProperty("--scene", 'url("' + A.p10 + '")');
-  app.innerHTML = '<div class="mirror"><div class="feed">' + (person ? '<img src="' + person + '" alt="拍摄预览">' : "<video muted autoplay playsinline></video>") + '<div class="corner">' + B("back", ic("back") + "返回") + '</div><div class="prompt" role="status"></div><div class="count"></div></div><div class="dock"></div></div>';
-  if (person) {
-    $(".prompt").textContent = "确认后照片与结果将保存在共享测试服务，其他访客可能看到。";
-    $(".dock").innerHTML = sec("camera", "重拍") + primary("confirm", "确认试穿");
-    return;
-  }
-  $(".prompt").textContent = "正在打开摄像头…";
-  $(".dock").innerHTML = B("capture", ic("cam") + "拍照", "primary", true);
+  app.innerHTML = '<div class="mirror shootingPage"><div class="feed">' + liveBox() + '<div class="corner">' + B("back", ic("back") + "返回") + '</div></div><div class="dock">' + sec("cancelShot", "取消拍照") + "</div></div>";
   camera();
 }
+function syncCamera() {
+  let b = $("[data-a=quickTry]");
+  if (b) b.disabled = !ready || idx < 0;
+}
 async function camera() {
-  var _a;
-  const v = $("video"), id = ++token;
-  function fail(reason) {
-    if (!v.isConnected || token !== id) return;
+  var _a2;
+  haltCamera();
+  const v = $(".live video"), id = token, status = $(".camStatus");
+  if (!v) return;
+  orient();
+  syncCamera();
+  status.textContent = "正在打开摄像头…";
+  function fail(msg) {
+    if (id !== token || !v.isConnected) return;
     haltCamera();
-    $(".prompt").textContent = reason;
-    $(".dock").innerHTML = B("camera", ic("reset") + "重新打开摄像头", "primary");
+    syncCamera();
+    status.innerHTML = msg + "<br>" + B("camera", "重试", "second");
   }
   try {
-    if (!((_a = navigator.mediaDevices) == null ? void 0 : _a.getUserMedia)) return fail("当前浏览器无法使用摄像头，请用 Chrome 打开网页");
+    if (!((_a2 = navigator.mediaDevices) == null ? void 0 : _a2.getUserMedia)) return fail("请使用支持摄像头的浏览器");
     const s = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
-    if (!v.isConnected || id !== token) {
+    if (id !== token || !v.isConnected) {
       s.getTracks().forEach((t) => t.stop());
       return;
     }
     stream = s;
-    s.getVideoTracks()[0].onended = () => fail("摄像头已断开，请检查设备");
+    s.getVideoTracks()[0].onended = () => fail("摄像头已断开");
+    v.muted = true;
     v.srcObject = s;
     await v.play();
     if (id !== token || !v.isConnected) return;
-    $(".prompt").textContent = "请让全身入镜";
-    $(".dock button").disabled = false;
+    status.textContent = "";
+    ready = true;
+    syncCamera();
+    if (page === "person") countdown();
   } catch (e) {
-    fail(e.name === "NotAllowedError" ? "请允许浏览器使用摄像头，再重试" : e.name === "NotFoundError" ? "未检测到摄像头，请检查设备" : "摄像头暂不可用，请检查是否被占用");
+    fail(e.name === "NotAllowedError" ? "请允许浏览器使用摄像头" : e.name === "NotFoundError" ? "未检测到摄像头" : "摄像头暂不可用");
   }
 }
+function cancelShot() {
+  clearInterval(clockId);
+  clockId = null;
+  app.classList.remove("shooting");
+  if ($(".tick")) $(".tick").textContent = "";
+  if (page === "person") go(from);
+}
 function countdown() {
-  let v = $("video");
-  if (!(v == null ? void 0 : v.videoWidth)) return;
+  const v = $(".live video");
+  if (clockId || !ready || !(v == null ? void 0 : v.videoWidth)) return;
   let n = 3;
-  $(".prompt").textContent = "";
-  $(".count").textContent = n;
-  $(".dock").innerHTML = sec("cancelShot", "取消倒计时");
+  app.classList.add("shooting");
+  $(".tick").textContent = n;
   clockId = setInterval(() => {
+    if (document.hidden || !v.isConnected) {
+      cancelShot();
+      return;
+    }
     if (--n) {
-      $(".count").textContent = n;
+      $(".tick").textContent = n;
       return;
     }
     clearInterval(clockId);
-    if (!v.videoWidth || !v.videoHeight) {
-      choosePhoto();
+    clockId = null;
+    if (!v.videoWidth || v.readyState < 2) {
+      cancelShot();
+      toast("画面中断，请重新拍摄");
       return;
     }
-    let c = document.createElement("canvas");
-    let w = Math.min(v.videoWidth, v.videoHeight * 540 / 864), h = w * 864 / 540;
-    c.width = Math.round(w);
-    c.height = Math.round(h);
-    let g = c.getContext("2d");
-    g.translate(c.width, 0);
-    g.scale(-1, 1);
-    g.drawImage(v, (v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h, 0, 0, c.width, c.height);
+    const swapped = turn % 180 !== 0;
+    const w = swapped ? v.videoHeight : v.videoWidth, h = swapped ? v.videoWidth : v.videoHeight;
+    const c = document.createElement("canvas");
+    const unit = Math.max(1, Math.floor(Math.min(120, w / 9, h / 16)));
+    c.width = unit * 9;
+    c.height = unit * 16;
+    const g = c.getContext("2d"), s = Math.max(c.width / w, c.height / h);
+    g.translate(c.width / 2, c.height / 2);
+    g.scale(-s, s);
+    g.rotate(turn * Math.PI / 180);
+    g.drawImage(v, -v.videoWidth / 2, -v.videoHeight / 2);
     person = c.toDataURL("image/jpeg", 0.94);
-    haltCamera();
-    mirror();
+    if (page === "person") go(from);
+    else cancelShot();
+    finish();
+    person = "";
   }, 1e3);
 }
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden && clockId) cancelShot();
+});
+window.addEventListener("pageshow", (e) => {
+  if (e.persisted && $(".live")) camera();
+});
 function resultView() {
   app.innerHTML = '<div class="mirror resultView"><div class="feed"><img alt="' + (compare ? "试穿前" : "试穿效果") + '" src="' + (compare ? portrait : result) + '"><div class="corner">' + B("save", ic("save") + "保存图片", "saveButton", false, "保存试穿结果图片") + '</div><div class="corner right">' + B("end", "结束体验") + '</div><div class="caption">' + (compare ? "试穿前" : "试穿效果") + '</div><div class="pill">' + B("before", "试穿前", compare ? "sel" : "") + B("after", "试穿后", compare ? "" : "sel") + '</div></div><div class="dock">' + B("list", "再选一件", "second") + B("edit", ic("edit") + "编辑样式", "primary") + B("change", ic("cam") + "重新拍照", "second") + "</div></div>";
 }
@@ -537,6 +603,7 @@ $("input").onchange = (e) => {
 };
 function resetSession() {
   stop();
+  person = "";
   likes.clear();
   historyList = [];
   result = portrait = person = "";
@@ -570,7 +637,7 @@ function goBack() {
 }
 document.addEventListener("click", (e) => {
   let el = e.target.closest("[data-a]");
-  if (!el || el.disabled) return;
+  if (!el || el.disabled || clockId && el.dataset.a !== "cancelShot") return;
   let [a, t] = el.dataset.a.split(":"), i = Number(t);
   switch (a) {
     case "close":
@@ -714,18 +781,17 @@ document.addEventListener("click", (e) => {
       $("input").click();
       return;
     case "camera":
-      return choosePhoto();
-    case "capture":
-      return countdown();
+      return camera();
     case "cancelShot":
-      clearInterval(clockId);
-      $(".count").textContent = "";
-      $(".prompt").textContent = "请让全身入镜";
-      $(".dock").innerHTML = B("capture", ic("cam") + "拍照", "primary");
+      return cancelShot();
+    case "rotate":
+      turn = (turn + 90) % 360;
+      try {
+        localStorage.setItem("tryon.rotation", turn);
+      } catch (e2) {
+      }
+      orient();
       return;
-    case "confirm":
-      if (!person) return;
-      return finish();
     case "before":
     case "after":
       compare = a === "before";
@@ -779,6 +845,9 @@ document.addEventListener("click", (e) => {
   }
   render();
 });
-window.addEventListener("pagehide", haltCamera);
+window.addEventListener("pagehide", () => {
+  haltCamera();
+  stop();
+});
 render();
 </script></body></html>

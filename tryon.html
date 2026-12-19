@@ -176,21 +176,62 @@ function readServer() {
     return "";
   }
 }
-const configured = (async () => {
-  const fragment = new URLSearchParams(location.hash.slice(1)).get("api");
-  if (fragment) history.replaceState(null, "", location.pathname);
-  const addr = fragment || readServer() || "";
-  if (!addr) return false;
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(addr));
-  if (Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("") !== "f46ba3497711f7ae7c76d08246b73e31c7929b9a9dcfcc605f92a9425af694a0") return false;
-  endpoint = addr + "/mirror";
+async function setup(value) {
   try {
-    localStorage.setItem("tryon.server", addr);
+    let raw = value.trim().split("#").pop().trim();
+    if (raw.startsWith("api=")) raw = new URLSearchParams(raw).get("api");
+    if (/^[a-zA-Z0-9_-]{22}$/.test(raw)) {
+      const bytes = (s) => Uint8Array.from(atob(s), (v) => v.charCodeAt(0));
+      const data = bytes("kiY3AIEt4NL7eWAjJGAsdSAjkh725Egmi3B++gPCaQlnfc8VjTDZcyL2PeLJWIvA5NwPbY9ZbXOj35Rn88S+rGrWOLrA+lM9pq5P4rwSgAg9OwAfg9Eqr8Hqo+/q0+LMm+Qyy02ybvJfEqmzLLmVLn/OwA==");
+      const key = await crypto.subtle.importKey("raw", bytes(raw.replace(/-/g, "+").replace(/_/g, "/") + "=="), "AES-GCM", false, ["decrypt"]);
+      raw = new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, key, data.slice(12)));
+    }
+    const addr = raw.replace(/\/(mirror\/?)?$/, "");
+    if (!addr.startsWith("https://")) return false;
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(addr));
+    if (Array.from(new Uint8Array(digest), (n) => n.toString(16).padStart(2, "0")).join("") !== "f46ba3497711f7ae7c76d08246b73e31c7929b9a9dcfcc605f92a9425af694a0") return false;
+    endpoint = addr + "/mirror";
+    try {
+      localStorage.setItem("tryon.server", addr);
+    } catch (e) {
+    }
+    return true;
   } catch (e) {
+    return false;
   }
-  ;
-  return true;
-})();
+}
+async function configure() {
+  return await setup(location.hash) || await setup(readServer() || "");
+}
+let configured = configure();
+window.addEventListener("hashchange", () => {
+  configured = configure();
+  configured.then((ok) => {
+    if (ok) {
+      if ($("#serverKey")) close();
+      toast("试衣服务已配置");
+    }
+  });
+});
+function connection() {
+  modal("连接试衣服务", '<p id="connectHint">' + (endpoint ? "已配置。更换设备时请使用完整测试链接。" : "请粘贴完整测试链接或输入连接码，连接后再拍照。") + '</p><input id="serverKey" type="password" autocomplete="off" placeholder="测试链接或连接码" style="width:100%;font:inherit;border:1px solid #cbcbd4;border-radius:14px;padding:15px;margin:18px 0;background:white">' + foot(sec("close", "返回"), primary("bind", "连接")));
+  $("#serverKey").onkeydown = (e) => {
+    if (e.key === "Enter") bindServer();
+  };
+}
+async function bindServer() {
+  const el = $("#serverKey"), key = el.value.trim();
+  if (!await setup(key)) {
+    if (el.isConnected) $("#connectHint").textContent = "连接码无效，请检查是否复制完整。";
+    return;
+  }
+  configured = Promise.resolve(true);
+  if (/^[a-zA-Z0-9_-]{22}$/.test(key.split("#").pop())) history.replaceState(null, "", location.pathname + location.search + "#" + key.split("#").pop());
+  if (el.isConnected) {
+    close();
+    toast("试衣服务已配置，可以拍照了");
+  }
+}
 function cancel() {
   active == null ? void 0 : active.abort();
   active = null;
@@ -230,7 +271,10 @@ async function run(title, path, data, done) {
     return r.json();
   }
   try {
-    if (!await configured) throw Error("请使用本机的「打开线上试衣橱窗」链接连接服务");
+    if (!await configured) {
+      if (!signal.aborted) connection();
+      return;
+    }
     const payload = await data();
     if (payload.garment_image && payload.garment_image.startsWith("tryon-assets/")) {
       const res = await fetch(payload.garment_image, { signal });
@@ -364,10 +408,12 @@ function resetEdit() {
   strokes = [];
   mode = 0;
 }
-function choosePhoto() {
+async function choosePhoto() {
+  if (!await configured) return connection();
   go("person");
 }
-function tryOn() {
+async function tryOn() {
+  if (!await configured) return connection();
   from = page;
   if (page === "list") countdown();
   else choosePhoto();
@@ -734,8 +780,12 @@ document.addEventListener("click", (e) => {
       source = "store";
       modified = null;
       return a === "quickTry" ? tryOn() : editing();
+    case "connect":
+      return connection();
+    case "bind":
+      return bindServer();
     case "menu":
-      return modal("菜单", (page === "list" ? B("rotate", ic("reset") + "旋转画面", "choice") : "") + B("favorites", "我的收藏", "choice") + B("history", "试穿记录", "choice") + B("more", "更多款式", "choice") + B("help", "体验说明", "choice") + B("end", "结束体验", "choice"));
+      return modal("菜单", B("connect", endpoint ? "试衣服务 · 已配置" : "连接试衣服务", "choice") + (page === "list" ? B("rotate", ic("reset") + "旋转画面", "choice") : "") + B("favorites", "我的收藏", "choice") + B("history", "试穿记录", "choice") + B("more", "更多款式", "choice") + B("help", "体验说明", "choice") + B("end", "结束体验", "choice"));
     case "filters":
       return filterMenu();
     case "clearFilters":
@@ -898,6 +948,9 @@ document.addEventListener("click", (e) => {
       return modal("体验说明", "<p>选择服装后直接试穿，或先编辑颜色、涂抹局部。创作支持选择词条生成新款及上传服装图。</p><p>公开测试服务会保存提交的照片、服装和生成结果，其他访客可能看到。请只使用可共享的素材。结束体验会清空本页记录。</p>" + foot("", primary("close", "知道了")));
   }
   render();
+});
+configured.then((ok) => {
+  if (!ok && page === "list") toast("试衣服务未连接，请在菜单中连接");
 });
 window.addEventListener("pagehide", () => {
   haltCamera();
